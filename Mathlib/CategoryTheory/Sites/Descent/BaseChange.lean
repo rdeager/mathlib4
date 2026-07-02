@@ -1,0 +1,178 @@
+/-
+Copyright (c) 2026 Richard Eager. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Richard Eager
+-/
+module
+
+public import Mathlib.CategoryTheory.Sites.Descent.DescentDataPrime
+public import Mathlib.CategoryTheory.Bicategory.Adjunction.Cat
+
+/-!
+# Base change morphisms for descent data
+
+Given a pseudofunctor `F` from `LocallyDiscrete Cᵒᵖ` to `Adj Cat` (i.e. a
+bifibration-like situation where each `F.map g` carries an adjunction
+`g^* ⊣ g_*`), a family of morphisms `f i : X i ⟶ S` and chosen pullbacks
+`sq i j`, we define the base change morphism
+`baseChangeApp F sq i₁ i₂ M : (f i₁)^* ((f i₂)_* M) ⟶ (p₁)_* ((p₂)^* M)`
+(Kahn, *Descent: an approach via 2-category theory*, Eq. (1.2)).
+
+The Beck–Chevalley condition asserts that these morphisms are isomorphisms;
+it is the key hypothesis of the Bénabou–Roubaud theorem, which is proved in
+`Mathlib/CategoryTheory/Sites/Descent/BenabouRoubaud.lean`.
+
+This file also provides the coherence infrastructure for pulling back
+`Pseudofunctor.isoMapOfCommSq` along factorizations
+(`pullHom_isoMapOfCommSq_hom_app`), through which all coherence obligations
+of the Bénabou–Roubaud comparison factor.
+
+## References
+
+* [B. Kahn, *Descent: an approach via 2-category theory*][kahn2024]
+* [J. Bénabou, J. Roubaud, *Monades et descente*][benabou-roubaud1970]
+
+-/
+
+@[expose] public section
+
+universe w₁ w₂ v₁ v₂ u₁ u₂ t v' v u' u
+
+namespace CategoryTheory
+
+open Opposite Limits Bicategory
+
+namespace Pseudofunctor
+
+open LocallyDiscreteOpToCat
+
+section StrictBicategory
+
+/- TODO(upstream): the two lemmas in this section belong in
+`Mathlib/CategoryTheory/Bicategory/Strict/Pseudofunctor.lean`, next to
+`isoMapOfCommSq_horiz_id`; they are stated here to keep this branch's
+build surface to new files only. -/
+
+variable {B : Type u₁} {B' : Type u₂} [Bicategory.{w₁, v₁} B]
+  [Strict B] [Bicategory.{w₂, v₂} B'] (F : B ⥤ᵖ B')
+
+/-- The structural isomorphism of a commutative square whose parallel sides
+are equal is the identity. -/
+lemma isoMapOfCommSq_self {X Y Z : B} {f : X ⟶ Y} {g : Y ⟶ Z}
+    (sq : CommSq f f g g) :
+    F.isoMapOfCommSq sq = Iso.refl _ := by
+  rw [F.isoMapOfCommSq_eq sq (f ≫ g) rfl]
+  exact Iso.symm_self_id _
+
+/-- The structural isomorphisms of two commutative squares glued along a
+common side compose to the structural isomorphism of the composite square. -/
+lemma isoMapOfCommSq_trans {X Y₁ Y₂ Y₃ Z : B}
+    {t₁ : X ⟶ Y₁} {t₂ : X ⟶ Y₂} {t₃ : X ⟶ Y₃}
+    {r₁ : Y₁ ⟶ Z} {r₂ : Y₂ ⟶ Z} {r₃ : Y₃ ⟶ Z}
+    (sq : CommSq t₁ t₂ r₁ r₂) (sq' : CommSq t₂ t₃ r₂ r₃)
+    (sq'' : CommSq t₁ t₃ r₁ r₃) :
+    F.isoMapOfCommSq sq ≪≫ F.isoMapOfCommSq sq' = F.isoMapOfCommSq sq'' := by
+  rw [F.isoMapOfCommSq_eq sq (t₁ ≫ r₁) rfl,
+    F.isoMapOfCommSq_eq sq' (t₁ ≫ r₁) (by rw [sq.w]),
+    F.isoMapOfCommSq_eq sq'' (t₁ ≫ r₁) rfl]
+  ext
+  simp
+
+end StrictBicategory
+
+variable {C : Type u} [Category.{v} C]
+
+section Coherence
+
+variable {F : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{v', u'}}
+
+/- `respectTransparency false`: unfolding `pullHom` exposes the rfl-defeq
+`F.obj { as := op T } : Cat` vs `Bundled Category`, which the default
+transparency does not unfold (same hatch as `pullHom_pullHom` in
+`IsPrestack.lean`). -/
+set_option backward.isDefEq.respectTransparency false in
+/-- Pulling back the structural isomorphism `Pseudofunctor.isoMapOfCommSq` of a
+commutative square over `S` along any morphism `g` factoring both legs yields
+the structural isomorphism of the induced commutative square. Every coherence
+obligation of the Bénabou–Roubaud comparison factors through this lemma. -/
+@[reassoc]
+lemma pullHom_isoMapOfCommSq_hom_app
+    {S X₁ X₂ W : C} {f₁ : X₁ ⟶ S} {f₂ : X₂ ⟶ S} {a₁ : W ⟶ X₁} {a₂ : W ⟶ X₂}
+    (sq : CommSq f₁.op.toLoc f₂.op.toLoc a₁.op.toLoc a₂.op.toLoc)
+    (M : F.obj (.mk (op S))) ⦃T : C⦄ (g : T ⟶ W) (q₁ : T ⟶ X₁) (q₂ : T ⟶ X₂)
+    (sq' : CommSq f₁.op.toLoc f₂.op.toLoc q₁.op.toLoc q₂.op.toLoc)
+    (hq₁ : g ≫ a₁ = q₁ := by cat_disch) (hq₂ : g ≫ a₂ = q₂ := by cat_disch) :
+    pullHom ((F.isoMapOfCommSq sq).hom.toNatTrans.app M) g q₁ q₂ =
+      (F.isoMapOfCommSq sq').hom.toNatTrans.app M := by
+  rw [F.isoMapOfCommSq_eq sq (a₁ ≫ f₁).op.toLoc (by simp),
+    F.isoMapOfCommSq_eq sq' (q₁ ≫ f₁).op.toLoc (by simp)]
+  simp only [Iso.trans_hom, Iso.symm_hom, Cat.Hom₂.comp_app]
+  dsimp only [pullHom]
+  simp only [Functor.map_comp, Category.assoc]
+  have exp₁ := F.mapComp'₀₁₃_inv_app
+    f₁.op.toLoc a₁.op.toLoc g.op.toLoc
+    (a₁ ≫ f₁).op.toLoc q₁.op.toLoc (q₁ ≫ f₁).op.toLoc
+    (by simp) (by rw [← hq₁]; simp) (by simp) M
+  have exp₂ := F.mapComp'₀₂₃_inv_app
+    f₂.op.toLoc a₂.op.toLoc g.op.toLoc
+    (a₁ ≫ f₁).op.toLoc q₂.op.toLoc (q₁ ≫ f₁).op.toLoc
+    (by rw [← sq.w]; simp) (by rw [← hq₂]; simp) (by rw [← hq₁]; simp) M
+  conv_rhs => rw [exp₁]
+  simp only [Category.assoc]
+  conv_rhs => rw [exp₂]
+  simp only [Category.assoc]
+  simp only [Cat.Hom.inv_hom_id_toNatTrans_app]
+  simp
+
+/-- Degenerate case of `pullHom_isoMapOfCommSq_hom_app`: pulling back the
+structural isomorphism of a square with equal horizontal legs along a morphism
+equalizing the two vertical legs yields the identity. -/
+lemma pullHom_isoMapOfCommSq_hom_app_of_eq
+    {S X W : C} {f₀ : X ⟶ S} {a₁ a₂ : W ⟶ X}
+    (sq : CommSq f₀.op.toLoc f₀.op.toLoc a₁.op.toLoc a₂.op.toLoc)
+    (M : F.obj (.mk (op S))) ⦃T : C⦄ (g : T ⟶ W) (q : T ⟶ X)
+    (hq₁ : g ≫ a₁ = q := by cat_disch) (hq₂ : g ≫ a₂ = q := by cat_disch) :
+    pullHom ((F.isoMapOfCommSq sq).hom.toNatTrans.app M) g q q = 𝟙 _ := by
+  rw [pullHom_isoMapOfCommSq_hom_app sq M g q q ⟨rfl⟩ hq₁ hq₂,
+    F.isoMapOfCommSq_self]
+  rfl
+
+end Coherence
+
+section BaseChange
+
+variable {ι : Type t} {S : C} {X : ι → C} {f : ∀ i, X i ⟶ S}
+  (F : LocallyDiscrete Cᵒᵖ ⥤ᵖ Adj Cat.{v', u'})
+  (sq : ∀ i j, ChosenPullback (f i) (f j))
+
+/-- The commutative square in `LocallyDiscrete Cᵒᵖ` associated to a
+chosen pullback square. -/
+abbrev pbCommSq (i₁ i₂ : ι) :
+    CommSq (f i₁).op.toLoc (f i₂).op.toLoc
+      (sq i₁ i₂).p₁.op.toLoc (sq i₁ i₂).p₂.op.toLoc :=
+  (sq i₁ i₂).isPullback.toCommSq.op.flip.toLoc
+
+/-- The base change morphism `(f i₁)^* ((f i₂)_* M) ⟶ (p₁)_* ((p₂)^* M)`
+associated to a chosen pullback square, where `p₁`, `p₂` are the projections
+of the chosen pullback of `f i₁` and `f i₂`. This is the morphism `χ` of
+[Kahn, Eq. (1.2)]: the unit of the `p₁`-adjunction followed by `(p₁)_*`
+applied to the structural isomorphism of the square and the counit of the
+`f i₂`-adjunction. The Beck–Chevalley condition asserts this is an
+isomorphism. -/
+noncomputable def baseChangeApp (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj) :
+    (F.map (f i₁).op.toLoc).l.toFunctor.obj
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M) ⟶
+    (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.obj
+      ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj M) :=
+  (F.map (sq i₁ i₂).p₁.op.toLoc).adj.unit.toNatTrans.app _ ≫
+    (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+      (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+          ((F.map (f i₂).op.toLoc).r.toFunctor.obj M) ≫
+        ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M))
+
+end BaseChange
+
+end Pseudofunctor
+
+end CategoryTheory
