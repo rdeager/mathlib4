@@ -30,9 +30,13 @@ contains a unique element, we show that
 identifies to the category of coalgebras for the comonad attached
 to the adjunction `(F.map f.op.toLoc).adj`.
 
-## TODO (@joelriou, @chrisflav)
-* Compare `DescentDataAsCoalgebra` with `DescentData` when suitable
-  pullbacks exist and certain base change morphisms are isomorphisms
+The comparison of `DescentDataAsCoalgebra` with `DescentData` when suitable
+pullbacks exist and the base change morphisms are isomorphisms
+(Bénabou–Roubaud) is constructed in
+`Mathlib/CategoryTheory/Sites/Descent/BenabouRoubaud.lean`
+(`Pseudofunctor.descentDataAsCoalgebraEquivDescentData`); see
+`Pseudofunctor.DescentData'.coassoc_backwardHom` there for the remaining
+question about base change over derived squares.
 
 -/
 
