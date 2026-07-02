@@ -664,6 +664,38 @@ noncomputable def descentDataAsCoalgebraEquivDescentData
   (descentDataAsCoalgebraEquivDescentData' F sq sq₃ hBC).trans
     (DescentData'.descentDataEquivalence _ _ _)
 
+/-! ### The equivalence under the global Chevalley condition
+
+Under the global predicate `F.Chevalley` (the base change morphism of *every*
+chosen pullback square in `C` is an isomorphism), the Beck–Chevalley
+hypothesis of the backward direction is automatic. -/
+
+variable (F) in
+/-- [B-R Theorem, backward direction] Backward functor from standard descent
+data to coalgebra-style data, under the global Chevalley condition. -/
+noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctorOfChevalley
+    [F.Chevalley] :
+    (F.comp Adj.forget₁).DescentData' sq sq₃ ⥤ F.DescentDataAsCoalgebra f :=
+  DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃
+    fun _ _ _ ↦ inferInstance
+
+variable (F) in
+/-- **Bénabou–Roubaud theorem** under the global Chevalley condition:
+coalgebra-style descent data is equivalent to standard descent data over
+chosen pullbacks. -/
+noncomputable def descentDataAsCoalgebraEquivDescentData'OfChevalley
+    [F.Chevalley] :
+    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData' sq sq₃ :=
+  descentDataAsCoalgebraEquivDescentData' F sq sq₃ fun _ _ _ ↦ inferInstance
+
+variable (F) in
+/-- **Bénabou–Roubaud theorem, full version** under the global Chevalley
+condition: coalgebra-style descent data is equivalent to descent data. -/
+noncomputable def descentDataAsCoalgebraEquivDescentDataOfChevalley
+    [F.Chevalley] :
+    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData f :=
+  descentDataAsCoalgebraEquivDescentData F sq sq₃ fun _ _ _ ↦ inferInstance
+
 end BenabouRoubaud
 
 end Pseudofunctor

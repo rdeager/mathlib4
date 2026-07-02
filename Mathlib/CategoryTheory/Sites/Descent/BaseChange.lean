@@ -172,6 +172,52 @@ lemma pullHom_isoMapOfCommSq_hom_app_of_eq
 
 end Coherence
 
+section BaseChangeSquare
+
+variable (F : LocallyDiscrete Cᵒᵖ ⥤ᵖ Adj Cat.{v', u'})
+  {Y₁ Y₂ Z : C} {g₁ : Y₁ ⟶ Z} {g₂ : Y₂ ⟶ Z}
+
+/-- The commutative square in `LocallyDiscrete Cᵒᵖ` associated to an arbitrary
+chosen pullback square. -/
+abbrev pbCommSq' (h : ChosenPullback g₁ g₂) :
+    CommSq g₁.op.toLoc g₂.op.toLoc h.p₁.op.toLoc h.p₂.op.toLoc :=
+  h.isPullback.toCommSq.op.flip.toLoc
+
+/-- The base change morphism `g₁^* (g₂_* M) ⟶ (p₁)_* ((p₂)^* M)` associated to
+an arbitrary chosen pullback square `h` for a cospan `g₁ : Y₁ ⟶ Z ⟵ Y₂ : g₂`,
+where `p₁`, `p₂` are the projections of `h`. This is the morphism `χ` of
+[Kahn, Eq. (1.2)]: the unit of the `p₁`-adjunction followed by `(p₁)_*`
+applied to the structural isomorphism of the square and the counit of the
+`g₂`-adjunction. `baseChangeApp` is the specialization to a square of a chosen
+family over a fixed base (see `baseChangeApp_eq`). -/
+noncomputable def baseChangeApp' (h : ChosenPullback g₁ g₂)
+    (M : (F.obj (.mk (op Y₂))).obj) :
+    (F.map g₁.op.toLoc).l.toFunctor.obj
+      ((F.map g₂.op.toLoc).r.toFunctor.obj M) ⟶
+    (F.map h.p₁.op.toLoc).r.toFunctor.obj
+      ((F.map h.p₂.op.toLoc).l.toFunctor.obj M) :=
+  (F.map h.p₁.op.toLoc).adj.unit.toNatTrans.app _ ≫
+    (F.map h.p₁.op.toLoc).r.toFunctor.map
+      (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' h)).hom.toNatTrans.app
+          ((F.map g₂.op.toLoc).r.toFunctor.obj M) ≫
+        ((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.map
+          ((F.map g₂.op.toLoc).adj.counit.toNatTrans.app M))
+
+end BaseChangeSquare
+
+/-- The Chevalley condition (condition (C) of [Bénabou–Roubaud
+1970][benabou-roubaud1970], the exchange condition of [Kahn, Def. 2.1]): the
+base change morphism of every chosen pullback square in `C` is an isomorphism.
+
+Since `IsIso (baseChangeApp' F h M)` transports across the canonical
+isomorphism between any two chosen pullbacks of the same cospan, the
+quantification over the choices `h` is harmless. -/
+class Chevalley (F : LocallyDiscrete Cᵒᵖ ⥤ᵖ Adj Cat.{v', u'}) : Prop where
+  isIso : ∀ ⦃Y₁ Y₂ Z : C⦄ ⦃g₁ : Y₁ ⟶ Z⦄ ⦃g₂ : Y₂ ⟶ Z⦄ (h : ChosenPullback g₁ g₂)
+    (M : (F.obj (.mk (op Y₂))).obj), IsIso (baseChangeApp' F h M)
+
+attribute [instance] Chevalley.isIso
+
 section BaseChange
 
 variable {ι : Type t} {S : C} {X : ι → C} {f : ∀ i, X i ⟶ S}
@@ -203,6 +249,19 @@ noncomputable def baseChangeApp (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))
           ((F.map (f i₂).op.toLoc).r.toFunctor.obj M) ≫
         ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
           ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M))
+
+/-- The family base change morphism is the general one, evaluated at the
+chosen pullback square of the family. -/
+lemma baseChangeApp_eq (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj) :
+    baseChangeApp F sq i₁ i₂ M = baseChangeApp' F (sq i₁ i₂) M :=
+  rfl
+
+/-- Under the global Chevalley condition, the Beck–Chevalley hypothesis holds
+for every square of the chosen family. -/
+instance isIso_baseChangeApp [F.Chevalley] (i₁ i₂ : ι)
+    (M : (F.obj (.mk (op (X i₂)))).obj) :
+    IsIso (baseChangeApp F sq i₁ i₂ M) :=
+  baseChangeApp_eq F sq i₁ i₂ M ▸ Chevalley.isIso (sq i₁ i₂) M
 
 /-- Expanding `p₁^*(χ) ≫ ε^{p₁}`: the unit inside `baseChangeApp` cancels via
 the left triangle identity, leaving the structural isomorphism of the square
