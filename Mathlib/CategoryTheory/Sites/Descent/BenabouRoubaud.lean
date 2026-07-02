@@ -129,7 +129,206 @@ lemma pullHom'_forwardHom_comp (D : F.DescentDataAsCoalgebra f) (i₁ i₂ i₃ 
       (sq₃ i₁ i₂ i₃).p (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₃ =
     pullHom' (D.forwardHomFamily F sq)
       (sq₃ i₁ i₂ i₃).p (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₃ := by
-  sorry
+  -- The three face squares of the threefold pullback (`CommSq` is a `Prop`,
+  -- so these can be built from the projection identities).
+  have face₁₂ : CommSq (f i₁).op.toLoc (f i₂).op.toLoc
+      (sq₃ i₁ i₂ i₃).p₁.op.toLoc (sq₃ i₁ i₂ i₃).p₂.op.toLoc :=
+    (CommSq.mk ((sq₃ i₁ i₂ i₃).w₁.trans (sq₃ i₁ i₂ i₃).w₂.symm)).op.flip.toLoc
+  have face₂₃ : CommSq (f i₂).op.toLoc (f i₃).op.toLoc
+      (sq₃ i₁ i₂ i₃).p₂.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc :=
+    (CommSq.mk ((sq₃ i₁ i₂ i₃).w₂.trans (sq₃ i₁ i₂ i₃).w₃.symm)).op.flip.toLoc
+  have face₁₃ : CommSq (f i₁).op.toLoc (f i₃).op.toLoc
+      (sq₃ i₁ i₂ i₃).p₁.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc :=
+    (CommSq.mk ((sq₃ i₁ i₂ i₃).w₁.trans (sq₃ i₁ i₂ i₃).w₃.symm)).op.flip.toLoc
+  -- Reduce the three `pullHom'`s to `pullHom`s along the three projections
+  -- to the chosen twofold pullbacks.
+  rw [pullHom'₁₂_eq_pullHom_of_chosenPullback₃,
+    pullHom'₂₃_eq_pullHom_of_chosenPullback₃,
+    pullHom'₁₃_eq_pullHom_of_chosenPullback₃]
+  dsimp only [DescentDataAsCoalgebra.forwardHomFamily, forwardHom]
+  -- Split each pulled-back `forwardHom` into its three factors and collapse
+  -- them: `pullHom_map` for the outer `p₁^*`/`p₂^*` factors, the workhorse
+  -- `pullHom_isoMapOfCommSq_hom_app` for the middle structural isomorphism.
+  -- `respectTransparency false`: unfolding `forwardHom` exposes the rfl-defeq
+  -- `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause as
+  -- the hatches in `BaseChange.lean`).
+  set_option backward.isDefEq.respectTransparency false in
+    rw [pullHom_comp (f₁ := (sq i₁ i₂).p₁) (f₂ := (sq i₁ i₂).p₁)
+        (f₃ := (sq i₁ i₂).p₂) _ _ (sq₃ i₁ i₂ i₃).p₁₂
+        (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₂,
+      pullHom_comp (f₁ := (sq i₁ i₂).p₁) (f₂ := (sq i₁ i₂).p₂)
+        (f₃ := (sq i₁ i₂).p₂) _ _ (sq₃ i₁ i₂ i₃).p₁₂
+        (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₂,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₁ i₂).p₁)
+        (D.hom i₁ i₂) (sq₃ i₁ i₂ i₃).p₁₂ (sq₃ i₁ i₂ i₃).p₁,
+      pullHom_isoMapOfCommSq_hom_app (pbCommSq sq i₁ i₂) _
+        (sq₃ i₁ i₂ i₃).p₁₂ (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₂ face₁₂,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₁ i₂).p₂)
+        ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app (D.obj i₂))
+        (sq₃ i₁ i₂ i₃).p₁₂ (sq₃ i₁ i₂ i₃).p₂,
+      pullHom_comp (f₁ := (sq i₂ i₃).p₁) (f₂ := (sq i₂ i₃).p₁)
+        (f₃ := (sq i₂ i₃).p₂) _ _ (sq₃ i₁ i₂ i₃).p₂₃
+        (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₃,
+      pullHom_comp (f₁ := (sq i₂ i₃).p₁) (f₂ := (sq i₂ i₃).p₂)
+        (f₃ := (sq i₂ i₃).p₂) _ _ (sq₃ i₁ i₂ i₃).p₂₃
+        (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₃ (sq₃ i₁ i₂ i₃).p₃,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₂ i₃).p₁)
+        (D.hom i₂ i₃) (sq₃ i₁ i₂ i₃).p₂₃ (sq₃ i₁ i₂ i₃).p₂,
+      pullHom_isoMapOfCommSq_hom_app (pbCommSq sq i₂ i₃) _
+        (sq₃ i₁ i₂ i₃).p₂₃ (sq₃ i₁ i₂ i₃).p₂ (sq₃ i₁ i₂ i₃).p₃ face₂₃,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₂ i₃).p₂)
+        ((F.map (f i₃).op.toLoc).adj.counit.toNatTrans.app (D.obj i₃))
+        (sq₃ i₁ i₂ i₃).p₂₃ (sq₃ i₁ i₂ i₃).p₃,
+      pullHom_comp (f₁ := (sq i₁ i₃).p₁) (f₂ := (sq i₁ i₃).p₁)
+        (f₃ := (sq i₁ i₃).p₂) _ _ (sq₃ i₁ i₂ i₃).p₁₃
+        (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₃,
+      pullHom_comp (f₁ := (sq i₁ i₃).p₁) (f₂ := (sq i₁ i₃).p₂)
+        (f₃ := (sq i₁ i₃).p₂) _ _ (sq₃ i₁ i₂ i₃).p₁₃
+        (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₃ (sq₃ i₁ i₂ i₃).p₃,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₁ i₃).p₁)
+        (D.hom i₁ i₃) (sq₃ i₁ i₂ i₃).p₁₃ (sq₃ i₁ i₂ i₃).p₁,
+      pullHom_isoMapOfCommSq_hom_app (pbCommSq sq i₁ i₃) _
+        (sq₃ i₁ i₂ i₃).p₁₃ (sq₃ i₁ i₂ i₃).p₁ (sq₃ i₁ i₂ i₃).p₃ face₁₃,
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i₁ i₃).p₂)
+        ((F.map (f i₃).op.toLoc).adj.counit.toNatTrans.app (D.obj i₃))
+        (sq₃ i₁ i₂ i₃).p₁₃ (sq₃ i₁ i₂ i₃).p₃]
+  simp only [Category.assoc]
+  -- `ε₂` meets `D.hom i₂ i₃` under `q₂^*`: fuse, apply counit naturality,
+  -- and split again.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [← Functor.map_comp_assoc
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor
+        ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app (D.obj i₂))
+        (D.hom i₂ i₃),
+      ← Adj.counit_naturality (F.map (f i₂).op.toLoc) (D.hom i₂ i₃),
+      Functor.map_comp]
+  simp only [Category.assoc]
+  -- Move `q₂^*(f₂^*(f₂_*(D.hom i₂ i₃)))` left through the structural
+  -- isomorphism (naturality of `isoMapOfCommSq face₁₂` at `f₂_*`-level),
+  -- fuse with `q₁^*(D.hom i₁ i₂)`, and apply the coassociativity of `D`.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [show ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).l.toFunctor.map
+            ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃))) =
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).map (f i₂).op.toLoc).toFunctor.map
+            ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃))) from rfl,
+      ← Cat.Hom.comp_map ((F.comp Adj.forget₁).map (f i₂).op.toLoc)
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc)
+        ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃)),
+      ← ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.naturality_assoc
+        ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃)),
+      Cat.Hom.comp_map ((F.comp Adj.forget₁).map (f i₁).op.toLoc)
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc)
+        ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃)),
+      ← Functor.map_comp_assoc
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc).toFunctor
+        (D.hom i₁ i₂)
+        (((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃))),
+      show ((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃)) =
+        (F.map (f i₁).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map (D.hom i₂ i₃)) from rfl,
+      D.coassoc i₁ i₂ i₃]
+  -- Split off `q₁^*(D.hom i₁ i₃)` and move `q₁^*(f₁^*(η₂))` right through
+  -- the structural isomorphism (naturality of `isoMapOfCommSq face₁₂` at
+  -- the unit).
+  set_option backward.isDefEq.respectTransparency false in
+    rw [Functor.map_comp
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc).toFunctor
+        (D.hom i₁ i₃)
+        ((F.map (f i₁).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))),
+      Category.assoc,
+      show ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc).toFunctor.map
+          ((F.map (f i₁).op.toLoc).l.toFunctor.map
+            ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+              ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) =
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+            ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+              ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) from rfl,
+      ← Cat.Hom.comp_map ((F.comp Adj.forget₁).map (f i₁).op.toLoc)
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁.op.toLoc)
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+          ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))),
+      -- `.app` arguments are term positions: bridge the nested `r₂(l₂(—))`
+      -- spelling to the composite `(l₂ ≫ r₂)(—)` spelling that the unit's
+      -- naturality produces.
+      show ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.app
+          ((F.map (f i₂).op.toLoc).r.toFunctor.obj
+            ((F.map (f i₂).op.toLoc).l.toFunctor.obj
+              ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) =
+        ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.app
+          (((F.map (f i₂).op.toLoc).l ≫ (F.map (f i₂).op.toLoc).r).toFunctor.obj
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))) from rfl,
+      ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.naturality_assoc
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+          ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))),
+      Cat.Hom.comp_map ((F.comp Adj.forget₁).map (f i₂).op.toLoc)
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc)
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+          ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))]
+  -- `q₂^*(f₂^*(η₂)) ≫ q₂^*(ε₂)` collapses by the triangle identity; the
+  -- leftover identities disappear and the two structural isomorphisms glue
+  -- to the one of the outer face (`isoMapOfCommSq_trans`).
+  have htrans : ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+      ((F.comp Adj.forget₁).isoMapOfCommSq face₂₃).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq face₁₃).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) := by
+    rw [← (F.comp Adj.forget₁).isoMapOfCommSq_trans face₁₂ face₂₃ face₁₃]
+    simp only [Iso.trans_hom, Cat.Hom₂.comp_app]
+  -- The same gluing, restated with the first application argument in the
+  -- identity-`Cat`-hom spelling that the unit's naturality leaves in the
+  -- goal (defeq coercion; a `rfl`-rewrite would make the motive ill-typed).
+  have htrans' : ((F.comp Adj.forget₁).isoMapOfCommSq face₁₂).hom.toNatTrans.app
+        ((Cat.Hom.toFunctor (𝟙 ((F.obj (.mk (op S))).obj))).obj
+          ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))) ≫
+      ((F.comp Adj.forget₁).isoMapOfCommSq face₂₃).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq face₁₃).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) := htrans
+  set_option backward.isDefEq.respectTransparency false in
+    rw [← Functor.map_comp_assoc
+        ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor
+        (((F.comp Adj.forget₁).map (f i₂).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))))
+        ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app
+          ((F.map (f i₂).op.toLoc).l.toFunctor.obj
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))),
+      show ((F.comp Adj.forget₁).map (f i₂).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))) =
+        (F.map (f i₂).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))) from rfl,
+      Adj.left_triangle_components (F.map (f i₂).op.toLoc)
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)),
+      show ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor.map
+          (𝟙 ((F.map (f i₂).op.toLoc).l.toFunctor.obj
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) =
+        𝟙 (((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor.obj
+          ((F.map (f i₂).op.toLoc).l.toFunctor.obj
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃))))
+        from Functor.map_id _ _,
+      show 𝟙 (((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂.op.toLoc).toFunctor.obj
+            ((F.map (f i₂).op.toLoc).l.toFunctor.obj
+              ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) ≫
+          ((F.comp Adj.forget₁).isoMapOfCommSq face₂₃).hom.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+          ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₃.op.toLoc).toFunctor.map
+            ((F.map (f i₃).op.toLoc).adj.counit.toNatTrans.app (D.obj i₃)) =
+        ((F.comp Adj.forget₁).isoMapOfCommSq face₂₃).hom.toNatTrans.app
+            ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+          ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₃.op.toLoc).toFunctor.map
+            ((F.map (f i₃).op.toLoc).adj.counit.toNatTrans.app (D.obj i₃))
+        from Category.id_comp _,
+      reassoc_of% htrans']
 
 variable (F) in
 /-- [B-R §1.3] Forward map on objects: from coalgebra-style descent data to
