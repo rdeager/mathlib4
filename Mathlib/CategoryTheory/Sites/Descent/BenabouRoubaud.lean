@@ -223,7 +223,54 @@ lemma DescentData'.counit_backwardHom
     [hBC : IsIso (baseChangeApp F sq i i (D.obj i))] :
     backwardHom i i (D.hom i i) ≫
       (F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i) = 𝟙 (D.obj i) := by
-  sorry
+  obtain ⟨p, h₁, h₂⟩ := (sq i i).isPullback.exists_lift (𝟙 _) (𝟙 _) (by simp)
+  -- The unit condition of `D`, with `D.hom i i` replaced by the round trip
+  -- through the backward comparison.
+  have h_ps := D.pullHom'_hom_self i
+  rw [DescentData'.pullHom'_eq_pullHom _ _ _ _ p,
+    ← forwardHom_backwardHom i i (D.hom i i)] at h_ps
+  dsimp only [forwardHom] at h_ps
+  -- Split-collapse-fuse (the `pullHom'_hom_self` template above): the pulled
+  -- back structural isomorphism collapses along the diagonal, leaving
+  -- `𝟙^*(backwardHom ≫ ε) = 𝟙`.
+  -- `respectTransparency false`: unfolding `forwardHom` exposes the rfl-defeq
+  -- `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause as
+  -- the hatches in `BaseChange.lean`).
+  set_option backward.isDefEq.respectTransparency false in
+    rw [pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₁) (f₃ := (sq i i).p₂)
+        _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
+      pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₂) (f₃ := (sq i i).p₂)
+        _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i i).p₁)
+        (backwardHom i i (D.hom i i)) p (𝟙 (X i)),
+      pullHom_isoMapOfCommSq_hom_app_of_eq (pbCommSq sq i i) _ p (𝟙 (X i)),
+      pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i i).p₂)
+        ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i)) p (𝟙 (X i))] at h_ps
+  set_option backward.isDefEq.respectTransparency false in
+    rw [show 𝟙 (((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.obj
+          (((F.comp Adj.forget₁).map (f i).op.toLoc).toFunctor.obj
+            ((F.map (f i).op.toLoc).r.toFunctor.obj (D.obj i)))) ≫
+        ((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.map
+          ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i)) =
+        ((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.map
+          ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i))
+        from Category.id_comp _,
+      ← Functor.map_comp _ (backwardHom i i (D.hom i i))
+        ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i))] at h_ps
+  -- `𝟙^*` is isomorphic to the identity functor via `mapId'`: transport
+  -- `h_ps` through the isomorphism to strip the `𝟙^*`.
+  have nat := (F.comp Adj.forget₁).mapId'_hom_naturality (𝟙 (X i)).op.toLoc rfl
+    (backwardHom i i (D.hom i i) ≫
+      (F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i))
+  set_option backward.isDefEq.respectTransparency false in
+    rw [h_ps, Category.id_comp] at nat
+  have h2 := Cat.Hom.inv_hom_id_toNatTrans_app_assoc
+    ((F.comp Adj.forget₁).mapId' (𝟙 (X i)).op.toLoc rfl) (D.obj i)
+    (backwardHom i i (D.hom i i) ≫
+      (F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i))
+  set_option backward.isDefEq.respectTransparency false in
+    rw [← nat] at h2
+  exact h2.symm.trans (Cat.Hom.inv_hom_id_toNatTrans_app _ _)
 
 variable (F) in
 /-- [B-R Theorem, backward direction] From standard descent data to
