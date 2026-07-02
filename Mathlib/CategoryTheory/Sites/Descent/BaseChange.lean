@@ -42,13 +42,44 @@ namespace CategoryTheory
 
 open Opposite Limits Bicategory
 
+namespace Limits.ChosenPullback
+
+/- TODO(upstream): this constructor belongs in
+`Mathlib/CategoryTheory/Limits/Shapes/Pullback/ChosenPullback.lean`; it is
+stated here to keep this branch's build surface to new files only. -/
+
+variable {C : Type u} [Category.{v} C] {A B Z W : C} {u : A ⟶ B} {v : B ⟶ Z}
+  {w : W ⟶ Z}
+
+/-- Pasting a chosen pullback `ht` of `(u, hb.p₁)` on top of a chosen pullback
+`hb` of `(v, w)`: the pullback of `ht` is a chosen pullback of `(u ≫ v, w)`.
+The composite legs are taken as explicit arguments so that callers can supply
+their preferred spellings. -/
+noncomputable def paste (hb : ChosenPullback v w) (ht : ChosenPullback u hb.p₁)
+    (uv : A ⟶ Z) (q : ht.pullback ⟶ W)
+    (huv : u ≫ v = uv := by cat_disch)
+    (hq : ht.p₂ ≫ hb.p₂ = q := by cat_disch) :
+    ChosenPullback uv w where
+  pullback := ht.pullback
+  p₁ := ht.p₁
+  p₂ := q
+  condition := by
+    subst huv hq
+    simp only [← Category.assoc, ht.condition]
+    simp only [Category.assoc, hb.condition]
+  isLimit := by
+    subst huv hq
+    exact (ht.isPullback.paste_vert hb.isPullback).isLimit
+
+end Limits.ChosenPullback
+
 namespace Pseudofunctor
 
 open LocallyDiscreteOpToCat
 
 section StrictBicategory
 
-/- TODO(upstream): the two lemmas in this section belong in
+/- TODO(upstream): the lemmas in this section belong in
 `Mathlib/CategoryTheory/Bicategory/Strict/Pseudofunctor.lean`, next to
 `isoMapOfCommSq_horiz_id`; they are stated here to keep this branch's
 build surface to new files only. -/
@@ -77,6 +108,36 @@ lemma isoMapOfCommSq_trans {X Y₁ Y₂ Y₃ Z : B}
     F.isoMapOfCommSq_eq sq'' (t₁ ≫ r₁) rfl]
   ext
   simp
+
+/-- The structural isomorphism of a horizontally pasted commutative square
+is the pasting of the structural isomorphisms of the two component squares,
+conjugated by the structural isomorphisms of the composite functors. -/
+@[to_app (attr := reassoc)]
+lemma isoMapOfCommSq_paste {X Y₁ Y₂ Z₁ Z₂ Z₃ : B}
+    {t₁ : X ⟶ Y₁} {t₂ : Y₁ ⟶ Y₂} {l₁ : X ⟶ Z₁} {m : Y₁ ⟶ Z₂} {r₂ : Y₂ ⟶ Z₃}
+    {b₁ : Z₁ ⟶ Z₂} {b₂ : Z₂ ⟶ Z₃}
+    (sq₁ : CommSq t₁ l₁ m b₁) (sq₂ : CommSq t₂ m r₂ b₂)
+    (t : X ⟶ Y₂) (b : Z₁ ⟶ Z₃) (htc : t₁ ≫ t₂ = t) (hbc : b₁ ≫ b₂ = b)
+    (sq : CommSq t l₁ r₂ b) :
+    (F.isoMapOfCommSq sq).hom =
+      (F.mapComp' t₁ t₂ t htc).hom ▷ F.map r₂ ≫ (α_ _ _ _).hom ≫
+      F.map t₁ ◁ (F.isoMapOfCommSq sq₂).hom ≫ (α_ _ _ _).inv ≫
+      (F.isoMapOfCommSq sq₁).hom ▷ F.map b₂ ≫ (α_ _ _ _).hom ≫
+      F.map l₁ ◁ (F.mapComp' b₁ b₂ b hbc).inv := by
+  subst htc hbc
+  rw [F.isoMapOfCommSq_eq sq ((t₁ ≫ t₂) ≫ r₂) rfl,
+    F.isoMapOfCommSq_eq sq₁ (t₁ ≫ m) rfl,
+    F.isoMapOfCommSq_eq sq₂ (t₂ ≫ r₂) rfl]
+  simp only [Iso.trans_hom, Iso.symm_hom, Bicategory.whiskerLeft_comp,
+    Bicategory.comp_whiskerRight, Category.assoc]
+  rw [← F.mapComp'₀₂₃_inv_comp_mapComp'₀₁₃_hom_assoc t₁ t₂ r₂ (t₁ ≫ t₂)
+      (t₂ ≫ r₂) ((t₁ ≫ t₂) ≫ r₂) rfl rfl rfl,
+    ← F.mapComp'₀₁₃_inv_comp_mapComp'₀₂₃_hom_assoc t₁ m b₂ (t₁ ≫ m)
+      (t₂ ≫ r₂) ((t₁ ≫ t₂) ≫ r₂) rfl sq₂.w.symm (by simp),
+    ← F.mapComp'₀₂₃_inv_comp_mapComp'₀₁₃_hom l₁ b₁ b₂ (t₁ ≫ m)
+      (b₁ ≫ b₂) ((t₁ ≫ t₂) ≫ r₂) sq₁.w.symm rfl
+      (by simp only [Category.assoc, ← sq₂.w]),
+    Iso.hom_inv_id_assoc, Iso.hom_inv_id_assoc]
 
 end StrictBicategory
 
@@ -203,6 +264,144 @@ noncomputable def baseChangeApp' (h : ChosenPullback g₁ g₂)
         ((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.map
           ((F.map g₂.op.toLoc).adj.counit.toNatTrans.app M))
 
+/-- Expanding `p₁^*(χ) ≫ ε^{p₁}`: the unit inside `baseChangeApp'` cancels via
+the left triangle identity, leaving the structural isomorphism of the square
+followed by `p₂^*` of the counit of the `g₂`-adjunction. -/
+@[reassoc]
+lemma map_baseChangeApp'_counit (h : ChosenPullback g₁ g₂)
+    (M : (F.obj (.mk (op Y₂))).obj) :
+    (F.map h.p₁.op.toLoc).l.toFunctor.map (baseChangeApp' F h M) ≫
+      (F.map h.p₁.op.toLoc).adj.counit.toNatTrans.app
+        ((F.map h.p₂.op.toLoc).l.toFunctor.obj M) =
+    ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' h)).hom.toNatTrans.app
+      ((F.map g₂.op.toLoc).r.toFunctor.obj M) ≫
+    ((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.map
+      ((F.map g₂.op.toLoc).adj.counit.toNatTrans.app M) := by
+  dsimp only [baseChangeApp']
+  -- `respectTransparency false`: unfolding `baseChangeApp'` exposes the
+  -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root
+  -- cause as the hatch on `pullHom_isoMapOfCommSq_hom_app`), under which the
+  -- unfolded goal is not type-correct at the `instances` transparency `rw`
+  -- uses for its motive.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [Functor.map_comp, Category.assoc, Adj.counit_naturality,
+      Adj.left_triangle_components_assoc]
+  exact Category.id_comp _
+
+/- `respectTransparency false`: unfolding `baseChangeApp'` exposes the
+rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause
+as the hatch on `pullHom_isoMapOfCommSq_hom_app`). -/
+set_option backward.isDefEq.respectTransparency false in
+/-- [Kahn §2.1] Naturality of the base change morphism in the module argument.
+For `g : M₁ ⟶ M₂`, the base change commutes with functorial actions:
+`χ(M₁) ≫ (p₁)_*(p₂^*(g)) = g₁^*(g₂_*(g)) ≫ χ(M₂)`. -/
+@[reassoc]
+lemma baseChangeApp'_naturality (h : ChosenPullback g₁ g₂)
+    {M₁ M₂ : (F.obj (.mk (op Y₂))).obj} (g : M₁ ⟶ M₂) :
+    baseChangeApp' F h M₁ ≫
+      (F.map h.p₁.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.map g) =
+    (F.map g₁.op.toLoc).l.toFunctor.map
+      ((F.map g₂.op.toLoc).r.toFunctor.map g) ≫
+    baseChangeApp' F h M₂ := by
+  dsimp only [baseChangeApp']
+  rw [Category.assoc, ← Functor.map_comp, ← Category.assoc,
+    ← Adj.unit_naturality_assoc, ← Functor.map_comp]
+  congr 1; congr 1
+  -- Inner: `(iso₁ ≫ p₂^*(ε₁)) ≫ p₂^*(g) = p₁^*(g₁^*(g₂_*(g))) ≫ iso₂ ≫ p₂^*(ε₂)`
+  simp only [Category.assoc]
+  rw [← Functor.map_comp, ← Adj.counit_naturality, Functor.map_comp,
+    ← Category.assoc, ← Category.assoc]
+  congr 1
+  -- `iso₁ ≫ target.map (g₂_*(g)) = source.map (g₂_*(g)) ≫ iso₂`: bridge the
+  -- `(F.map _).l` spellings to `(F.comp Adj.forget₁).map`, fold the composite,
+  -- and conclude by naturality of the structural isomorphism.
+  rw [show (F.map h.p₁.op.toLoc).l.toFunctor.map
+        ((F.map g₁.op.toLoc).l.toFunctor.map
+          ((F.map g₂.op.toLoc).r.toFunctor.map g)) =
+      ((F.comp Adj.forget₁).map h.p₁.op.toLoc).toFunctor.map
+        (((F.comp Adj.forget₁).map g₁.op.toLoc).toFunctor.map
+          ((F.map g₂.op.toLoc).r.toFunctor.map g)) from rfl,
+    ← Cat.Hom.comp_map]
+  exact (((F.comp Adj.forget₁).isoMapOfCommSq
+    (pbCommSq' h)).hom.toNatTrans.naturality
+    ((F.map g₂.op.toLoc).r.toFunctor.map g)).symm
+
+/- `respectTransparency false`: unfolding `baseChangeApp'` exposes the
+rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause
+as the hatch on `pullHom_isoMapOfCommSq_hom_app`). -/
+set_option backward.isDefEq.respectTransparency false in
+/-- Composing `g₁^*` of the unit of the `g₂`-adjunction with the base change
+morphism of `g₂^* M` yields the unit of the `p₁`-adjunction followed by
+`(p₁)_*` of the structural isomorphism of the square: the counit inside
+`baseChangeApp'` cancels the unit via the left triangle identity. -/
+@[reassoc]
+lemma map_unit_baseChangeApp' (h : ChosenPullback g₁ g₂)
+    (M : (F.obj (.mk (op Z))).obj) :
+    (F.map g₁.op.toLoc).l.toFunctor.map
+        ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M) ≫
+      baseChangeApp' F h ((F.map g₂.op.toLoc).l.toFunctor.obj M) =
+    (F.map h.p₁.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map g₁.op.toLoc).l.toFunctor.obj M) ≫
+      (F.map h.p₁.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' h)).hom.toNatTrans.app M) := by
+  -- The adjunct `p₁^*(LHS) ≫ ε` of the left-hand side is the structural
+  -- isomorphism at `M`: bridge the `(F.map _).l` spelling to
+  -- `(F.comp Adj.forget₁).map`, fold the separated functors into the
+  -- composite, move the unit across the structural isomorphism by
+  -- naturality, and collapse `g₂^*(η₂) ≫ ε₂(g₂^*)` via the left triangle
+  -- identity.
+  have key : (F.map h.p₁.op.toLoc).l.toFunctor.map
+      ((F.map g₁.op.toLoc).l.toFunctor.map
+          ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M) ≫
+        baseChangeApp' F h ((F.map g₂.op.toLoc).l.toFunctor.obj M)) ≫
+      (F.map h.p₁.op.toLoc).adj.counit.toNatTrans.app
+        ((F.map h.p₂.op.toLoc).l.toFunctor.obj
+          ((F.map g₂.op.toLoc).l.toFunctor.obj M)) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' h)).hom.toNatTrans.app M := by
+    rw [Functor.map_comp, Category.assoc, map_baseChangeApp'_counit,
+      show (F.map h.p₁.op.toLoc).l.toFunctor.map
+          ((F.map g₁.op.toLoc).l.toFunctor.map
+            ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M)) =
+        ((F.comp Adj.forget₁).map h.p₁.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).map g₁.op.toLoc).toFunctor.map
+            ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M)) from rfl,
+      ← Cat.Hom.comp_map,
+      -- `.app` arguments are term positions: bridge the nested `r₂(l₂(—))`
+      -- spelling to the composite `(l₂ ≫ r₂)(—)` spelling that the unit's
+      -- naturality produces.
+      show ((F.comp Adj.forget₁).isoMapOfCommSq
+          (pbCommSq' h)).hom.toNatTrans.app
+            ((F.map g₂.op.toLoc).r.toFunctor.obj
+              ((F.map g₂.op.toLoc).l.toFunctor.obj M)) =
+        ((F.comp Adj.forget₁).isoMapOfCommSq
+          (pbCommSq' h)).hom.toNatTrans.app
+            (((F.map g₂.op.toLoc).l ≫ (F.map g₂.op.toLoc).r).toFunctor.obj M)
+        from rfl,
+      ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq' h)).hom.toNatTrans.naturality_assoc
+        ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M),
+      Cat.Hom.comp_map, ← Functor.map_comp,
+      show ((F.comp Adj.forget₁).map g₂.op.toLoc).toFunctor.map
+          ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M) =
+        (F.map g₂.op.toLoc).l.toFunctor.map
+          ((F.map g₂.op.toLoc).adj.unit.toNatTrans.app M) from rfl,
+      Adj.left_triangle_components (F.map g₂.op.toLoc) M,
+      -- A bare `Functor.map_id` here has an ill-typed motive; the explicitly
+      -- spelled equation keeps the abstraction well-typed.
+      show ((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.map
+          (𝟙 ((F.map g₂.op.toLoc).l.toFunctor.obj M)) =
+        𝟙 (((F.comp Adj.forget₁).map h.p₂.op.toLoc).toFunctor.obj
+          ((F.map g₂.op.toLoc).l.toFunctor.obj M)) from Functor.map_id _ _]
+    -- The leftover `𝟙^*`-spelled application argument is rfl-defeq to `M`.
+    exact (Category.comp_id _).trans rfl
+  -- Transpose in term mode: the left-hand side is the image of its adjunct
+  -- under `homEquiv`, `key` rewrites the adjunct, and the right-hand side is
+  -- definitionally the image of the structural isomorphism.
+  exact (((Adjunction.ofCat (F.map h.p₁.op.toLoc).adj).homEquiv _ _).apply_symm_apply
+      _).symm.trans
+    (congrArg (fun t => (Adjunction.ofCat (F.map h.p₁.op.toLoc).adj).homEquiv _ _ t) key)
+
 end BaseChangeSquare
 
 /-- The Chevalley condition (condition (C) of [Bénabou–Roubaud
@@ -217,6 +416,61 @@ class Chevalley (F : LocallyDiscrete Cᵒᵖ ⥤ᵖ Adj Cat.{v', u'}) : Prop whe
     (M : (F.obj (.mk (op Y₂))).obj), IsIso (baseChangeApp' F h M)
 
 attribute [instance] Chevalley.isIso
+
+section BaseChangePaste
+
+variable (F : LocallyDiscrete Cᵒᵖ ⥤ᵖ Adj Cat.{v', u'})
+  {A B' Z W : C} {u : A ⟶ B'} {v : B' ⟶ Z} {w : W ⟶ Z}
+
+/-- [Kahn, Eq. (1.5)] The pasting law for base change morphisms: the base
+change morphism of a vertically pasted rectangle is the base change morphism
+of the bottom square under `u^*`, followed by the base change morphism of the
+top square, conjugated by the structural isomorphisms of the composite
+functors. -/
+@[reassoc]
+lemma baseChangeApp'_paste (hb : ChosenPullback v w) (ht : ChosenPullback u hb.p₁)
+    (uv : A ⟶ Z) (q : ht.pullback ⟶ W)
+    (huv : u ≫ v = uv) (hq : ht.p₂ ≫ hb.p₂ = q)
+    (M : (F.obj (.mk (op W))).obj) :
+    baseChangeApp' F (hb.paste ht uv q huv hq) M =
+      ((F.comp Adj.forget₁).mapComp' v.op.toLoc u.op.toLoc uv.op.toLoc
+          (by subst huv; rfl)).hom.toNatTrans.app
+        ((F.map w.op.toLoc).r.toFunctor.obj M) ≫
+      (F.map u.op.toLoc).l.toFunctor.map (baseChangeApp' F hb M) ≫
+      baseChangeApp' F ht ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M) ≫
+      (F.map ht.p₁.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+            (by subst hq; rfl)).inv.toNatTrans.app M) := by
+  -- The adjunct `p₁^*(—) ≫ ε` of the right-hand side: counit naturality
+  -- peels off the final conjugation, the two `map_baseChangeApp'_counit`
+  -- collapse both base change morphisms, and the structural isomorphisms of
+  -- the two squares paste to the structural isomorphism of the rectangle.
+  have key : (F.map ht.p₁.op.toLoc).l.toFunctor.map
+      (((F.comp Adj.forget₁).mapComp' v.op.toLoc u.op.toLoc uv.op.toLoc
+          (by subst huv; rfl)).hom.toNatTrans.app
+          ((F.map w.op.toLoc).r.toFunctor.obj M) ≫
+        (F.map u.op.toLoc).l.toFunctor.map (baseChangeApp' F hb M) ≫
+        baseChangeApp' F ht ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M) ≫
+        (F.map ht.p₁.op.toLoc).r.toFunctor.map
+          (((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+              (by subst hq; rfl)).inv.toNatTrans.app M)) ≫
+      (F.map ht.p₁.op.toLoc).adj.counit.toNatTrans.app
+        ((F.map q.op.toLoc).l.toFunctor.obj M) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq (t := uv.op.toLoc) (l := w.op.toLoc)
+          (r := ht.p₁.op.toLoc) (b := q.op.toLoc)
+          (pbCommSq' (hb.paste ht uv q huv hq))).hom.toNatTrans.app
+        ((F.map w.op.toLoc).r.toFunctor.obj M) ≫
+      ((F.comp Adj.forget₁).map q.op.toLoc).toFunctor.map
+        ((F.map w.op.toLoc).adj.counit.toNatTrans.app M) := by
+    sorry
+  -- Transpose in term mode: both sides have the same adjunct.
+  exact (((Adjunction.ofCat (F.map ht.p₁.op.toLoc).adj).homEquiv _ _).apply_symm_apply
+      _).symm.trans
+    ((congrArg (fun t => (Adjunction.ofCat (F.map ht.p₁.op.toLoc).adj).homEquiv _ _ t)
+      ((map_baseChangeApp'_counit F (hb.paste ht uv q huv hq) M).trans key.symm)).trans
+    (((Adjunction.ofCat (F.map ht.p₁.op.toLoc).adj).homEquiv _ _).apply_symm_apply _))
+
+end BaseChangePaste
 
 section BaseChange
 
