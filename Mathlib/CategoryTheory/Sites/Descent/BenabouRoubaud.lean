@@ -70,6 +70,18 @@ Note: B-R uses `a_*` left adjoint to `a^*` (monad `T^a = a^*a_*`), while mathlib
 * `descentDataAsCoalgebraEquivDescentData'`: the equivalence (requires BC)
 * `descentDataAsCoalgebraEquivDescentData`: composed with `descentDataEquivalence`
 
+## Implementation notes
+
+All `set_option backward.isDefEq.respectTransparency false in` escape
+hatches in this file share a single root cause: unfolding `forwardHom` /
+`backwardHom` (or cleaning up over the fiber categories) exposes the
+rfl-defeq spellings `F.obj { as := op T } : Cat` vs `Bundled Category`,
+under which the goal is not type-correct at the `instances` transparency
+that `rw` uses for its motive (and `simp only` for its congruence lemmas).
+This is the same root cause as the hatches in `BaseChange.lean` (first
+analyzed at `pullHom_isoMapOfCommSq_hom_app`). Each hatch is scoped to the
+single step that needs it; the site comments name only the local trigger.
+
 ## References
 
 * [J. Bénabou, J. Roubaud, *Monades et descente*,
@@ -149,9 +161,7 @@ lemma pullHom'_forwardHom_comp (D : F.DescentDataAsCoalgebra f) (i₁ i₂ i₃ 
   -- Split each pulled-back `forwardHom` into its three factors and collapse
   -- them: `pullHom_map` for the outer `p₁^*`/`p₂^*` factors, the workhorse
   -- `pullHom_isoMapOfCommSq_hom_app` for the middle structural isomorphism.
-  -- `respectTransparency false`: unfolding `forwardHom` exposes the rfl-defeq
-  -- `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause as
-  -- the hatches in `BaseChange.lean`).
+  -- Hatch (see Implementation notes): unfolding `forwardHom`.
   set_option backward.isDefEq.respectTransparency false in
     rw [pullHom_comp (f₁ := (sq i₁ i₂).p₁) (f₂ := (sq i₁ i₂).p₁)
         (f₃ := (sq i₁ i₂).p₂) _ _ (sq₃ i₁ i₂ i₃).p₁₂
@@ -342,11 +352,8 @@ noncomputable def DescentDataAsCoalgebra.toDescentData'Obj
     obtain ⟨p, h₁, h₂⟩ := (sq i i).isPullback.exists_lift (𝟙 _) (𝟙 _) (by simp)
     rw [DescentData'.pullHom'_eq_pullHom _ _ _ _ p]
     dsimp only [forwardHomFamily, forwardHom]
-    -- `respectTransparency false`: after the first `pullHom_comp` rewrite the
-    -- goal is no longer type-correct at the `instances` transparency (the
-    -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category`, as in the
-    -- hatches of `BaseChange.lean`), so the later rewrites need the relaxed
-    -- definitional equality.
+    -- Hatch (see Implementation notes): the first `pullHom_comp` rewrite
+    -- leaves the goal in the affected spelling.
     set_option backward.isDefEq.respectTransparency false in
       rw [pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₁) (f₃ := (sq i i).p₂)
           _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
@@ -383,11 +390,7 @@ noncomputable def DescentDataAsCoalgebra.toDescentData'Functor :
       comm i₁ i₂ := by
         dsimp only [toDescentData'Obj, forwardHomFamily, forwardHom]
         simp only [Category.assoc]
-        -- `respectTransparency false`: unfolding `forwardHom` exposes the
-        -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same
-        -- root cause as the hatches in `BaseChange.lean`), under which the
-        -- goal is not type-correct at the `instances` transparency `rw` uses
-        -- for its motive.
+        -- Hatch (see Implementation notes): unfolding `forwardHom`.
         set_option backward.isDefEq.respectTransparency false in
           rw [← Functor.map_comp_assoc, ← φ.comm, Functor.map_comp_assoc]
         congr 1
@@ -432,9 +435,7 @@ lemma DescentData'.counit_backwardHom
   -- Split-collapse-fuse (the `pullHom'_hom_self` template above): the pulled
   -- back structural isomorphism collapses along the diagonal, leaving
   -- `𝟙^*(backwardHom ≫ ε) = 𝟙`.
-  -- `respectTransparency false`: unfolding `forwardHom` exposes the rfl-defeq
-  -- `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause as
-  -- the hatches in `BaseChange.lean`).
+  -- Hatch (see Implementation notes): unfolding `forwardHom`.
   set_option backward.isDefEq.respectTransparency false in
     rw [pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₁) (f₃ := (sq i i).p₂)
         _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
@@ -573,9 +574,7 @@ noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctor
         have h_nat := baseChangeApp_naturality F sq i₁ i₂ (φ.hom i₂)
         -- Move `f₁^*(f₂_*(φ.hom i₂))` past the inverse base change morphism
         -- (`baseChangeApp_naturality` flipped across both inverses).
-        -- `respectTransparency false`: unfolding `backwardHom` exposes the
-        -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same
-        -- root cause as the hatches in `BaseChange.lean`).
+        -- Hatch (see Implementation notes): unfolding `backwardHom`.
         set_option backward.isDefEq.respectTransparency false in
           rw [show inv (baseChangeApp F sq i₁ i₂ (D₁.obj i₂)) ≫
                 (F.map (f i₁).op.toLoc).l.toFunctor.map
@@ -622,17 +621,14 @@ noncomputable def descentDataAsCoalgebraEquivDescentData'
     (DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃ hBC)
     (NatIso.ofComponents
       (fun D ↦ DescentDataAsCoalgebra.isoMk (fun i ↦ Iso.refl _) (fun i₁ i₂ ↦ by
-        -- `respectTransparency false`: the identity/composition cleanup
-        -- happens over the fiber categories, whose `Category` instances only
-        -- unify with the lemmas' at the relaxed transparency (same root
-        -- cause as the hatches in `BaseChange.lean`).
+        -- Hatch (see Implementation notes): identity/composition cleanup
+        -- over the fiber categories.
         set_option backward.isDefEq.respectTransparency false in
-          simp only [Functor.id_obj, Functor.comp_obj, Iso.refl_hom,
+          simp only [Functor.id_obj, Iso.refl_hom,
             DescentDataAsCoalgebra.toDescentData'Functor,
             DescentData'.fromDescentDataAsCoalgebraFunctor,
             DescentData'.toDescentDataAsCoalgebraObj,
             DescentDataAsCoalgebra.toDescentData'Obj,
-            DescentDataAsCoalgebra.forwardHomFamily,
             Functor.map_id, Category.comp_id, Category.id_comp]
         exact (backwardHom_forwardHom (sq := sq) i₁ i₂ (D.hom i₁ i₂)).symm))
       (fun φ ↦ by
@@ -642,15 +638,13 @@ noncomputable def descentDataAsCoalgebraEquivDescentData'
             DescentData'.fromDescentDataAsCoalgebraFunctor]))
     (NatIso.ofComponents
       (fun D ↦ DescentData'.isoMk (fun i ↦ Iso.refl _) (fun i₁ i₂ ↦ by
-        -- `respectTransparency false`: same fiber-category instance root
-        -- cause as the unit component above.
+        -- Hatch (see Implementation notes): as in the unit component above.
         set_option backward.isDefEq.respectTransparency false in
-          simp only [Functor.id_obj, Functor.comp_obj, Iso.refl_hom,
+          simp only [Functor.id_obj, Iso.refl_hom,
             DescentDataAsCoalgebra.toDescentData'Functor,
             DescentData'.fromDescentDataAsCoalgebraFunctor,
             DescentData'.toDescentDataAsCoalgebraObj,
             DescentDataAsCoalgebra.toDescentData'Obj,
-            DescentDataAsCoalgebra.forwardHomFamily,
             Functor.map_id, Category.comp_id, Category.id_comp]
         exact (forwardHom_backwardHom i₁ i₂ (D.hom i₁ i₂)).symm))
       (fun φ ↦ by
