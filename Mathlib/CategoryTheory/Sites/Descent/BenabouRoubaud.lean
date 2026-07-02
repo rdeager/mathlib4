@@ -140,7 +140,37 @@ noncomputable def DescentDataAsCoalgebra.toDescentData'Obj
   obj := D.obj
   hom := D.forwardHomFamily F sq
   pullHom'_hom_self i := by
-    sorry
+    obtain ⟨p, h₁, h₂⟩ := (sq i i).isPullback.exists_lift (𝟙 _) (𝟙 _) (by simp)
+    rw [DescentData'.pullHom'_eq_pullHom _ _ _ _ p]
+    dsimp only [forwardHomFamily, forwardHom]
+    -- `respectTransparency false`: after the first `pullHom_comp` rewrite the
+    -- goal is no longer type-correct at the `instances` transparency (the
+    -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category`, as in the
+    -- hatches of `BaseChange.lean`), so the later rewrites need the relaxed
+    -- definitional equality.
+    set_option backward.isDefEq.respectTransparency false in
+      rw [pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₁) (f₃ := (sq i i).p₂)
+          _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
+        pullHom_comp (f₁ := (sq i i).p₁) (f₂ := (sq i i).p₂) (f₃ := (sq i i).p₂)
+          _ _ p (𝟙 (X i)) (𝟙 (X i)) (𝟙 (X i)),
+        pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i i).p₁)
+          (D.hom i i) p (𝟙 (X i)),
+        pullHom_isoMapOfCommSq_hom_app_of_eq (pbCommSq sq i i) _ p (𝟙 (X i)),
+        pullHom_map (F := F.comp Adj.forget₁) (f₁ := (sq i i).p₂)
+          ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i)) p (𝟙 (X i))]
+    set_option backward.isDefEq.respectTransparency false in
+      rw [show 𝟙 (((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.obj
+            (((F.comp Adj.forget₁).map (f i).op.toLoc).toFunctor.obj
+              ((F.map (f i).op.toLoc).r.toFunctor.obj (D.obj i)))) ≫
+          ((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.map
+            ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i)) =
+          ((F.comp Adj.forget₁).map (𝟙 (X i)).op.toLoc).toFunctor.map
+            ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i))
+          from Category.id_comp _,
+        ← Functor.map_comp _ (D.hom i i)
+          ((F.map (f i).op.toLoc).adj.counit.toNatTrans.app (D.obj i)),
+        D.counit i]
+    exact Functor.map_id _ _
   pullHom'_hom_comp := pullHom'_forwardHom_comp F sq sq₃ D
 
 variable (F) in
