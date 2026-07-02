@@ -472,6 +472,55 @@ lemma DescentData'.counit_backwardHom
   exact h2.symm.trans (Cat.Hom.inv_hom_id_toNatTrans_app _ _)
 
 variable (F) in
+/-- [Kahn, Prop. 3.3, converse direction] Pullback compatibility of the
+backward comparisons: pulled back to the chosen pullback of `(i₁, i₂)`, the
+descent morphism `D.hom i₁ i₂` composed with `p₂^*` of the backward comparison
+of `D.hom i₂ i₃` agrees with `p₁^*` of the backward comparison of
+`D.hom i₁ i₃`, up to the structural isomorphism of the square. Via
+`forwardHom_comp_map`, `forwardHom_comp_unit` and the round-trip identities,
+this is equivalent to the coassociativity of the backward comparison family
+(the `coassoc` field of `toDescentDataAsCoalgebraObj`).
+
+The `sorry`: this is the one point of the Bénabou–Roubaud comparison where
+the Beck–Chevalley hypothesis for the chosen pullback squares `sq i₁ i₂`
+alone does not suffice, matching the fine print of [Kahn, arXiv:2404.00868]:
+the converse direction of Prop. 3.3 there uses the injectivity of the map ρ
+(Kahn, Eq. (1.9)), which Kahn derives (Hypothesis 3.2) from the *weak
+exchange condition* — the base change morphism being an epimorphism — for
+the derived commutative square (Kahn, Eq. (1.7)); in our notation
+```
+  (sq₃ i₁ i₂ i₃).pullback --p₂₃--> (sq i₂ i₃).pullback
+            |                             |
+           p₁₂                        (sq i₂ i₃).p₁
+            ↓                             ↓
+  (sq i₁ i₂).pullback --(sq i₁ i₂).p₂--> X i₂
+```
+which relates the threefold pullback to the twofold ones and is *not* of the
+form `sq i j`. Equivalently (by the pasting law for base change morphisms),
+it suffices that the base change morphism of any one of the three analogous
+derived squares of `sq₃ i₁ i₂ i₃` be a split epimorphism. Options:
+1. generalize `baseChangeApp` from the family-indexed squares to arbitrary
+   commutative squares and strengthen the hypothesis of the backward
+   direction to also cover the derived squares (harmless in the intended
+   applications, where base change holds for all pullback squares);
+2. find a proof from `hBC` alone (Kahn's Hypothesis 3.2 suggests none exists
+   at this level of generality).
+Deciding between these is the design question for the Zulip thread. -/
+lemma DescentData'.coassoc_backwardHom
+    (D : (F.comp Adj.forget₁).DescentData' sq sq₃) (i₁ i₂ i₃ : ι)
+    [IsIso (baseChangeApp F sq i₂ i₃ (D.obj i₃))]
+    [IsIso (baseChangeApp F sq i₁ i₃ (D.obj i₃))] :
+    D.hom i₁ i₂ ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        (backwardHom i₂ i₃ (D.hom i₂ i₃)) =
+    ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (backwardHom i₁ i₃ (D.hom i₁ i₃)) ≫
+      ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) := by
+  sorry
+
+variable (F) in
 /-- [B-R Theorem, backward direction] From standard descent data to
 coalgebra-style data; requires the Beck–Chevalley condition. -/
 noncomputable def DescentData'.toDescentDataAsCoalgebraObj
@@ -483,7 +532,30 @@ noncomputable def DescentData'.toDescentDataAsCoalgebraObj
   hom i₁ i₂ := backwardHom i₁ i₂ (D.hom i₁ i₂) (hBC := hBC i₁ i₂ (D.obj i₂))
   counit i := counit_backwardHom F sq sq₃ D i (hBC := hBC i i (D.obj i))
   coassoc i₁ i₂ i₃ := by
-    sorry
+    -- Since `backwardHom ∘ forwardHom = id`, it suffices to compare the
+    -- images of the two sides under the forward comparison, which the
+    -- composition lemmas `forwardHom_comp_map`/`forwardHom_comp_unit` and
+    -- the round trip reduce to `coassoc_backwardHom`.
+    have key : forwardHom (sq := sq) i₁ i₂ (backwardHom i₁ i₂ (D.hom i₁ i₂) ≫
+          (F.map (f i₁).op.toLoc).l.toFunctor.map
+            ((F.map (f i₂).op.toLoc).r.toFunctor.map
+              (backwardHom i₂ i₃ (D.hom i₂ i₃)))) =
+        forwardHom (sq := sq) i₁ i₂ (backwardHom i₁ i₃ (D.hom i₁ i₃) ≫
+          (F.map (f i₁).op.toLoc).l.toFunctor.map
+            ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app
+              ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)))) := by
+      rw [forwardHom_comp_map, forwardHom_backwardHom (sq := sq),
+        forwardHom_comp_unit]
+      exact D.coassoc_backwardHom F sq sq₃ i₁ i₂ i₃
+    rw [← backwardHom_forwardHom (sq := sq) i₁ i₂
+        (backwardHom i₁ i₂ (D.hom i₁ i₂) ≫
+          (F.map (f i₁).op.toLoc).l.toFunctor.map
+            ((F.map (f i₂).op.toLoc).r.toFunctor.map
+              (backwardHom i₂ i₃ (D.hom i₂ i₃)))),
+      key, backwardHom_forwardHom (sq := sq)]
+    -- The two sides now differ only in the `Functor.obj`-vs-raw-projection
+    -- spelling of the unit's application argument.
+    rfl
 
 variable (F) in
 /-- [B-R Theorem, backward direction] Backward functor from standard descent
