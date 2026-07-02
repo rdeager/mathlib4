@@ -171,6 +171,41 @@ noncomputable def baseChangeApp (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))
         ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
           ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M))
 
+variable {F sq} in
+/-- The forward comparison `ξ` of [Kahn, Eq. (1.3)]: given a
+coalgebra-shaped morphism `φ : M₁ ⟶ (f i₁)^* ((f i₂)_* M₂)`, this is the
+descent-data-shaped morphism `p₁^* M₁ ⟶ p₂^* M₂` given by
+`p₁^*(φ)` followed by the structural isomorphism of the pullback square
+and the counit of the `f i₂`-adjunction. -/
+noncomputable def forwardHom (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ : (F.obj (.mk (op (X i₂)))).obj}
+    (φ : M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂)) :
+    ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.obj M₁ ⟶
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj M₂ :=
+  ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map φ ≫
+    ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂) ≫
+    ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M₂)
+
+variable {F sq} in
+/-- The backward comparison `ζ`: given a descent-data-shaped morphism
+`ψ : p₁^* M₁ ⟶ p₂^* M₂` and assuming the Beck–Chevalley condition for the
+square `(i₁, i₂)`, this is the coalgebra-shaped morphism
+`M₁ ⟶ (f i₁)^* ((f i₂)_* M₂)` given by the unit of the `p₁`-adjunction,
+`(p₁)_*(ψ)` and the inverse of the base change morphism. -/
+noncomputable def backwardHom (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ : (F.obj (.mk (op (X i₂)))).obj}
+    (ψ : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.obj M₁ ⟶
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj M₂)
+    [IsIso (baseChangeApp F sq i₁ i₂ M₂)] :
+    M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂) :=
+  (F.map (sq i₁ i₂).p₁.op.toLoc).adj.unit.toNatTrans.app M₁ ≫
+    (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map ψ ≫
+    inv (baseChangeApp F sq i₁ i₂ M₂)
+
 end BaseChange
 
 end Pseudofunctor
