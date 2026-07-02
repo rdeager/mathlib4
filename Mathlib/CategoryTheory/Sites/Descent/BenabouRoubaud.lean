@@ -544,11 +544,48 @@ chosen pullbacks. -/
 noncomputable def descentDataAsCoalgebraEquivDescentData'
     (hBC : ∀ (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj),
       IsIso (baseChangeApp F sq i₁ i₂ M)) :
-    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData' sq sq₃ where
-  functor := DescentDataAsCoalgebra.toDescentData'Functor F sq sq₃
-  inverse := DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃ hBC
-  unitIso := sorry
-  counitIso := sorry
+    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData' sq sq₃ :=
+  Equivalence.mk
+    (DescentDataAsCoalgebra.toDescentData'Functor F sq sq₃)
+    (DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃ hBC)
+    (NatIso.ofComponents
+      (fun D ↦ DescentDataAsCoalgebra.isoMk (fun i ↦ Iso.refl _) (fun i₁ i₂ ↦ by
+        -- `respectTransparency false`: the identity/composition cleanup
+        -- happens over the fiber categories, whose `Category` instances only
+        -- unify with the lemmas' at the relaxed transparency (same root
+        -- cause as the hatches in `BaseChange.lean`).
+        set_option backward.isDefEq.respectTransparency false in
+          simp only [Functor.id_obj, Functor.comp_obj, Iso.refl_hom,
+            DescentDataAsCoalgebra.toDescentData'Functor,
+            DescentData'.fromDescentDataAsCoalgebraFunctor,
+            DescentData'.toDescentDataAsCoalgebraObj,
+            DescentDataAsCoalgebra.toDescentData'Obj,
+            DescentDataAsCoalgebra.forwardHomFamily,
+            Functor.map_id, Category.comp_id, Category.id_comp]
+        exact (backwardHom_forwardHom (sq := sq) i₁ i₂ (D.hom i₁ i₂)).symm))
+      (fun φ ↦ by
+        ext i
+        set_option backward.isDefEq.respectTransparency false in
+          simp [DescentDataAsCoalgebra.toDescentData'Functor,
+            DescentData'.fromDescentDataAsCoalgebraFunctor]))
+    (NatIso.ofComponents
+      (fun D ↦ DescentData'.isoMk (fun i ↦ Iso.refl _) (fun i₁ i₂ ↦ by
+        -- `respectTransparency false`: same fiber-category instance root
+        -- cause as the unit component above.
+        set_option backward.isDefEq.respectTransparency false in
+          simp only [Functor.id_obj, Functor.comp_obj, Iso.refl_hom,
+            DescentDataAsCoalgebra.toDescentData'Functor,
+            DescentData'.fromDescentDataAsCoalgebraFunctor,
+            DescentData'.toDescentDataAsCoalgebraObj,
+            DescentDataAsCoalgebra.toDescentData'Obj,
+            DescentDataAsCoalgebra.forwardHomFamily,
+            Functor.map_id, Category.comp_id, Category.id_comp]
+        exact (forwardHom_backwardHom i₁ i₂ (D.hom i₁ i₂)).symm))
+      (fun φ ↦ by
+        ext i
+        set_option backward.isDefEq.respectTransparency false in
+          simp [DescentDataAsCoalgebra.toDescentData'Functor,
+            DescentData'.fromDescentDataAsCoalgebraFunctor]))
 
 variable (F) in
 /-- **Bénabou–Roubaud theorem, full version.** Under the Beck–Chevalley
