@@ -182,7 +182,30 @@ noncomputable def DescentDataAsCoalgebra.toDescentData'Functor :
   map {D₁ D₂} φ :=
     { hom i := φ.hom i
       comm i₁ i₂ := by
-        sorry }
+        dsimp only [toDescentData'Obj, forwardHomFamily, forwardHom]
+        simp only [Category.assoc]
+        -- `respectTransparency false`: unfolding `forwardHom` exposes the
+        -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same
+        -- root cause as the hatches in `BaseChange.lean`), under which the
+        -- goal is not type-correct at the `instances` transparency `rw` uses
+        -- for its motive.
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp_assoc, ← φ.comm, Functor.map_comp_assoc]
+        congr 1
+        -- Bridge the `(F.map _).l` spelling to `(F.comp Adj.forget₁).map`,
+        -- fold the separated functors into the composite, and move the
+        -- structural isomorphism past `φ.hom i₂` by naturality.
+        set_option backward.isDefEq.respectTransparency false in
+          rw [show (F.map (f i₁).op.toLoc).l.toFunctor.map
+                ((F.map (f i₂).op.toLoc).r.toFunctor.map (φ.hom i₂)) =
+              ((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+                ((F.map (f i₂).op.toLoc).r.toFunctor.map (φ.hom i₂)) from rfl,
+            ← Cat.Hom.comp_map,
+            ((F.comp Adj.forget₁).isoMapOfCommSq
+              (pbCommSq sq i₁ i₂)).hom.toNatTrans.naturality_assoc,
+            Cat.Hom.comp_map, ← Functor.map_comp, ← Functor.map_comp]
+        congr 2
+        exact Adj.counit_naturality _ _ }
 
 /-! ### Backward direction: descent data to coalgebras
 
