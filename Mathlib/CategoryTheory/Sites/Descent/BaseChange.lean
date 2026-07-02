@@ -348,6 +348,102 @@ lemma forwardHom_backwardHom (i₁ i₂ : ι)
 /- `respectTransparency false`: same root cause as `forwardHom_backwardHom`. -/
 set_option backward.isDefEq.respectTransparency false in
 variable {F sq} in
+/-- The forward comparison intertwines post-composition with
+`(f i₁)^*((f i₂)_*(g))` and post-composition with `p₂^*(g)`. -/
+@[reassoc]
+lemma forwardHom_comp_map (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ M₂' : (F.obj (.mk (op (X i₂)))).obj}
+    (φ : M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂))
+    (g : M₂ ⟶ M₂') :
+    forwardHom i₁ i₂ (φ ≫ (F.map (f i₁).op.toLoc).l.toFunctor.map
+        ((F.map (f i₂).op.toLoc).r.toFunctor.map g)) =
+      forwardHom i₁ i₂ φ ≫
+        ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map g := by
+  dsimp only [forwardHom]
+  rw [Functor.map_comp]
+  simp only [Category.assoc]
+  congr 1
+  -- Bridge the `(F.map _).l` spelling to `(F.comp Adj.forget₁).map`, fold the
+  -- separated functors into the composite, move `f₁^*(f₂_*(g))` across the
+  -- structural isomorphism by naturality, and conclude by counit naturality.
+  rw [show ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        ((F.map (f i₁).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map g)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map g)) from rfl,
+    ← Cat.Hom.comp_map,
+    ((F.comp Adj.forget₁).isoMapOfCommSq
+      (pbCommSq sq i₁ i₂)).hom.toNatTrans.naturality_assoc
+      ((F.map (f i₂).op.toLoc).r.toFunctor.map g),
+    Cat.Hom.comp_map, ← Functor.map_comp, ← Functor.map_comp]
+  congr 2
+  exact Adj.counit_naturality _ _
+
+/- `respectTransparency false`: same root cause as `forwardHom_backwardHom`. -/
+set_option backward.isDefEq.respectTransparency false in
+variable {F sq} in
+/-- Composing with the unit of the `f i₂`-adjunction under `(f i₁)^*` and
+applying the forward comparison yields the structural isomorphism of the
+pullback square: the counit inside `forwardHom` cancels the unit via the left
+triangle identity. -/
+@[reassoc]
+lemma forwardHom_comp_unit (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {N : (F.obj (.mk (op S))).obj}
+    (φ : M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj N) :
+    forwardHom i₁ i₂ (φ ≫ (F.map (f i₁).op.toLoc).l.toFunctor.map
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map φ ≫
+        ((F.comp Adj.forget₁).isoMapOfCommSq
+          (pbCommSq sq i₁ i₂)).hom.toNatTrans.app N := by
+  dsimp only [forwardHom]
+  rw [Functor.map_comp]
+  simp only [Category.assoc]
+  congr 1
+  -- Bridge the `(F.map _).l` spelling to `(F.comp Adj.forget₁).map`, fold the
+  -- separated functors into the composite, move the unit across the
+  -- structural isomorphism by naturality, and collapse `l₂(η₂) ≫ ε₂(l₂)` via
+  -- the left triangle identity.
+  rw [show ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        ((F.map (f i₁).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N)) from rfl,
+    ← Cat.Hom.comp_map,
+    -- `.app` arguments are term positions: bridge the nested `r₂(l₂(—))`
+    -- spelling to the composite `(l₂ ≫ r₂)(—)` spelling that the unit's
+    -- naturality produces.
+    show ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+          ((F.map (f i₂).op.toLoc).r.toFunctor.obj
+            ((F.map (f i₂).op.toLoc).l.toFunctor.obj N)) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+          (((F.map (f i₂).op.toLoc).l ≫ (F.map (f i₂).op.toLoc).r).toFunctor.obj N)
+      from rfl,
+    ((F.comp Adj.forget₁).isoMapOfCommSq
+      (pbCommSq sq i₁ i₂)).hom.toNatTrans.naturality_assoc
+      ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N),
+    Cat.Hom.comp_map, ← Functor.map_comp,
+    show ((F.comp Adj.forget₁).map (f i₂).op.toLoc).toFunctor.map
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N) =
+      (F.map (f i₂).op.toLoc).l.toFunctor.map
+        ((F.map (f i₂).op.toLoc).adj.unit.toNatTrans.app N) from rfl,
+    Adj.left_triangle_components (F.map (f i₂).op.toLoc) N,
+    -- A bare `Functor.map_id` here has an ill-typed motive; the explicitly
+    -- spelled equation keeps the abstraction well-typed.
+    show ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        (𝟙 ((F.map (f i₂).op.toLoc).l.toFunctor.obj N)) =
+      𝟙 (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj
+        ((F.map (f i₂).op.toLoc).l.toFunctor.obj N)) from Functor.map_id _ _]
+  -- The leftover `𝟙^*`-spelled application argument is rfl-defeq to `N`.
+  exact (Category.comp_id _).trans rfl
+
+/- `respectTransparency false`: same root cause as `forwardHom_backwardHom`. -/
+set_option backward.isDefEq.respectTransparency false in
+variable {F sq} in
 /-- Round trip `ζ ∘ ξ = id`: the backward comparison applied to the forward
 comparison of a coalgebra-shaped morphism `φ` gives back `φ`. -/
 lemma backwardHom_forwardHom (i₁ i₂ : ι)
