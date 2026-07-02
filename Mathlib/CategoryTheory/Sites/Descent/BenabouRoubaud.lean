@@ -297,7 +297,41 @@ noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctor
   map {D₁ D₂} φ :=
     { hom i := φ.hom i
       comm i₁ i₂ := by
-        sorry }
+        dsimp only [toDescentDataAsCoalgebraObj, backwardHom]
+        simp only [Category.assoc]
+        have h_nat := baseChangeApp_naturality F sq i₁ i₂ (φ.hom i₂)
+        -- Move `f₁^*(f₂_*(φ.hom i₂))` past the inverse base change morphism
+        -- (`baseChangeApp_naturality` flipped across both inverses).
+        -- `respectTransparency false`: unfolding `backwardHom` exposes the
+        -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same
+        -- root cause as the hatches in `BaseChange.lean`).
+        set_option backward.isDefEq.respectTransparency false in
+          rw [show inv (baseChangeApp F sq i₁ i₂ (D₁.obj i₂)) ≫
+                (F.map (f i₁).op.toLoc).l.toFunctor.map
+                  ((F.map (f i₂).op.toLoc).r.toFunctor.map (φ.hom i₂)) =
+              (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+                (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+                  (φ.hom i₂)) ≫
+              inv (baseChangeApp F sq i₁ i₂ (D₂.obj i₂)) from by
+            rw [IsIso.inv_comp_eq, ← Category.assoc, IsIso.eq_comp_inv]
+            exact h_nat.symm]
+        simp only [← Category.assoc]
+        congr 1
+        simp only [Category.assoc]
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp, ← φ.comm, Functor.map_comp]
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Category.assoc, ← Category.assoc]
+        congr 1
+        -- Bridge the `(F.comp Adj.forget₁).map` spelling to `(F.map _).l` so
+        -- that `Adj.unit_naturality` can pattern-match.
+        set_option backward.isDefEq.respectTransparency false in
+          rw [show (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+              (((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+                (φ.hom i₁)) =
+            (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+              ((F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map (φ.hom i₁)) from rfl]
+        exact Adj.unit_naturality (α := F.map (sq i₁ i₂).p₁.op.toLoc) (φ.hom i₁) }
 
 /-! ### The equivalence
 
