@@ -171,6 +171,68 @@ noncomputable def baseChangeApp (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))
         ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
           ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M))
 
+/-- Expanding `p₁^*(χ) ≫ ε^{p₁}`: the unit inside `baseChangeApp` cancels via
+the left triangle identity, leaving the structural isomorphism of the square
+followed by `p₂^*` of the counit of the `f i₂`-adjunction. -/
+@[reassoc]
+lemma map_baseChangeApp_counit (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj) :
+    (F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map (baseChangeApp F sq i₁ i₂ M) ≫
+      (F.map (sq i₁ i₂).p₁.op.toLoc).adj.counit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj M) =
+    ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M) ≫
+    ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M) := by
+  dsimp only [baseChangeApp]
+  -- `respectTransparency false`: unfolding `baseChangeApp` exposes the
+  -- rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root
+  -- cause as the hatch on `pullHom_isoMapOfCommSq_hom_app`), under which the
+  -- unfolded goal is not type-correct at the `instances` transparency `rw`
+  -- uses for its motive.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [Functor.map_comp, Category.assoc, Adj.counit_naturality,
+      Adj.left_triangle_components_assoc]
+  exact Category.id_comp _
+
+/- `respectTransparency false`: unfolding `baseChangeApp` exposes the
+rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root cause
+as the hatch on `pullHom_isoMapOfCommSq_hom_app`). -/
+set_option backward.isDefEq.respectTransparency false in
+/-- [Kahn §2.1] Naturality of the base change morphism in the module argument.
+For `g : M₁ ⟶ M₂`, the base change commutes with functorial actions:
+`χ(M₁) ≫ (p₁)_*(p₂^*(g)) = (f i₁)^*((f i₂)_*(g)) ≫ χ(M₂)`. -/
+@[reassoc]
+lemma baseChangeApp_naturality (i₁ i₂ : ι)
+    {M₁ M₂ : (F.obj (.mk (op (X i₂)))).obj} (g : M₁ ⟶ M₂) :
+    baseChangeApp F sq i₁ i₂ M₁ ≫
+      (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map g) =
+    (F.map (f i₁).op.toLoc).l.toFunctor.map
+      ((F.map (f i₂).op.toLoc).r.toFunctor.map g) ≫
+    baseChangeApp F sq i₁ i₂ M₂ := by
+  dsimp only [baseChangeApp]
+  rw [Category.assoc, ← Functor.map_comp, ← Category.assoc,
+    ← Adj.unit_naturality_assoc, ← Functor.map_comp]
+  congr 1; congr 1
+  -- Inner: `(iso₁ ≫ p₂^*(ε₁)) ≫ p₂^*(g) = p₁^*(f₁^*(f₂,*(g))) ≫ iso₂ ≫ p₂^*(ε₂)`
+  simp only [Category.assoc]
+  rw [← Functor.map_comp, ← Adj.counit_naturality, Functor.map_comp,
+    ← Category.assoc, ← Category.assoc]
+  congr 1
+  -- `iso₁ ≫ target.map (f₂,*(g)) = source.map (f₂,*(g)) ≫ iso₂`: bridge the
+  -- `(F.map _).l` spellings to `(F.comp Adj.forget₁).map`, fold the composite,
+  -- and conclude by naturality of the structural isomorphism.
+  rw [show (F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map
+        ((F.map (f i₁).op.toLoc).l.toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map g)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (((F.comp Adj.forget₁).map (f i₁).op.toLoc).toFunctor.map
+          ((F.map (f i₂).op.toLoc).r.toFunctor.map g)) from rfl,
+    ← Cat.Hom.comp_map]
+  exact (((F.comp Adj.forget₁).isoMapOfCommSq
+    (pbCommSq sq i₁ i₂)).hom.toNatTrans.naturality
+    ((F.map (f i₂).op.toLoc).r.toFunctor.map g)).symm
+
 variable {F sq} in
 /-- The forward comparison `ξ` of [Kahn, Eq. (1.3)]: given a
 coalgebra-shaped morphism `φ : M₁ ⟶ (f i₁)^* ((f i₂)_* M₂)`, this is the
@@ -209,6 +271,76 @@ noncomputable def backwardHom (i₁ i₂ : ι)
     -- `(F.map _).l`; these are defeq only by unfolding `Adj.forget₁`, which
     -- instance resolution does not do, so the instance must be passed by hand.
     inv (baseChangeApp F sq i₁ i₂ M₂) (I := hBC)
+
+/- `respectTransparency false`: unfolding `forwardHom`/`backwardHom` exposes
+the rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category` (same root
+cause as the hatch on `pullHom_isoMapOfCommSq_hom_app`), under which the
+unfolded goal is not type-correct at the transparency `rw` uses. -/
+set_option backward.isDefEq.respectTransparency false in
+variable {F sq} in
+/-- Round trip `ξ ∘ ζ = id`: the forward comparison applied to the backward
+comparison of a descent-data-shaped morphism `ψ` gives back `ψ`. -/
+lemma forwardHom_backwardHom (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ : (F.obj (.mk (op (X i₂)))).obj}
+    (ψ : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.obj M₁ ⟶
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj M₂)
+    [hBC : IsIso (baseChangeApp F sq i₁ i₂ M₂)] :
+    forwardHom i₁ i₂ (backwardHom i₁ i₂ ψ) = ψ := by
+  dsimp only [forwardHom, backwardHom]
+  rw [show ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map _ =
+    (F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map _ from rfl]
+  simp only [Functor.map_comp, Category.assoc]
+  rw [show (F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map
+        (inv (baseChangeApp F sq i₁ i₂ M₂)) ≫
+      ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+        ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M₂) =
+    (F.map (sq i₁ i₂).p₁.op.toLoc).adj.counit.toNatTrans.app
+      ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj M₂) from by
+    rw [← map_baseChangeApp_counit, ← Category.assoc, ← Functor.map_comp,
+      IsIso.inv_hom_id, Functor.map_id, Category.id_comp]]
+  -- Bridge the `(F.map _).l` vs `(F.comp Adj.forget₁).map` spellings of the
+  -- counit's object arguments so that `Adj.counit_naturality` (whose implicit
+  -- objects come from `ψ`'s composite-spelled type) and
+  -- `Adj.left_triangle_components` can pattern-match.
+  rw [show (F.map (sq i₁ i₂).p₁.op.toLoc).adj.counit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj M₂) =
+      (F.map (sq i₁ i₂).p₁.op.toLoc).adj.counit.toNatTrans.app
+        (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj M₂)
+      from rfl,
+    Adj.counit_naturality, Adj.left_triangle_components_assoc]
+  exact Category.id_comp _
+
+/- `respectTransparency false`: same root cause as `forwardHom_backwardHom`. -/
+set_option backward.isDefEq.respectTransparency false in
+variable {F sq} in
+/-- Round trip `ζ ∘ ξ = id`: the backward comparison applied to the forward
+comparison of a coalgebra-shaped morphism `φ` gives back `φ`. -/
+lemma backwardHom_forwardHom (i₁ i₂ : ι)
+    {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ : (F.obj (.mk (op (X i₂)))).obj}
+    (φ : M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj
+      ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂))
+    [hBC : IsIso (baseChangeApp F sq i₁ i₂ M₂)] :
+    backwardHom i₁ i₂ (forwardHom (F := F) (sq := sq) i₁ i₂ φ) = φ := by
+  dsimp only [forwardHom, backwardHom]
+  rw [show ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map φ =
+      (F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.map φ from rfl,
+    Functor.map_comp, Category.assoc, Adj.unit_naturality_assoc, Category.assoc,
+    -- The residue after pulling `φ` out is `baseChangeApp` by definition.
+    show (F.map (sq i₁ i₂).p₁.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map (f i₁).op.toLoc).l.toFunctor.obj
+          ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂)) ≫
+      (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+            ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂) ≫
+          ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+            ((F.map (f i₂).op.toLoc).adj.counit.toNatTrans.app M₂)) ≫
+      inv (baseChangeApp F sq i₁ i₂ M₂) =
+    baseChangeApp F sq i₁ i₂ M₂ ≫ inv (baseChangeApp F sq i₁ i₂ M₂) from by
+      rw [← Category.assoc]; rfl,
+    IsIso.hom_inv_id]
+  exact Category.comp_id _
 
 end BaseChange
 
