@@ -199,12 +199,16 @@ noncomputable def backwardHom (i₁ i₂ : ι)
     {M₁ : (F.obj (.mk (op (X i₁)))).obj} {M₂ : (F.obj (.mk (op (X i₂)))).obj}
     (ψ : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.obj M₁ ⟶
       ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.obj M₂)
-    [IsIso (baseChangeApp F sq i₁ i₂ M₂)] :
+    [hBC : IsIso (baseChangeApp F sq i₁ i₂ M₂)] :
     M₁ ⟶ (F.map (f i₁).op.toLoc).l.toFunctor.obj
       ((F.map (f i₂).op.toLoc).r.toFunctor.obj M₂) :=
   (F.map (sq i₁ i₂).p₁.op.toLoc).adj.unit.toNatTrans.app M₁ ≫
     (F.map (sq i₁ i₂).p₁.op.toLoc).r.toFunctor.map ψ ≫
-    inv (baseChangeApp F sq i₁ i₂ M₂)
+    -- `(I := hBC)`: the expected hom type flowing in from `≫` is spelled via
+    -- `(F.comp Adj.forget₁).map`, while `hBC`'s subject is spelled via
+    -- `(F.map _).l`; these are defeq only by unfolding `Adj.forget₁`, which
+    -- instance resolution does not do, so the instance must be passed by hand.
+    inv (baseChangeApp F sq i₁ i₂ M₂) (I := hBC)
 
 end BaseChange
 
