@@ -102,38 +102,6 @@ namespace CategoryTheory
 
 open Bicategory Opposite Limits
 
-namespace Limits.ChosenPullback₃
-
-/- TODO(upstream): this definition belongs in
-`Mathlib/CategoryTheory/Limits/Shapes/Pullback/ChosenPullback.lean`, next to
-`ChosenPullback₃.isPullback₁`; it is stated here to keep this branch's build
-surface to new files only. -/
-
-variable {C : Type u} [Category.{v} C] {X₁ X₂ X₃ S : C}
-  {f₁ : X₁ ⟶ S} {f₂ : X₂ ⟶ S} {f₃ : X₃ ⟶ S}
-  {h₁₂ : ChosenPullback f₁ f₂} {h₂₃ : ChosenPullback f₂ f₃}
-  {h₁₃ : ChosenPullback f₁ f₃}
-
-/-- The second derived pullback square of a threefold pullback: the wide
-pullback is also a chosen pullback of `h₁₂.p₁` and `h₁₃.p₁` over `X₁`, via the
-projections `p₁₂` and `p₁₃` (`isPullback₁`). Together with
-`ChosenPullback₃.chosenPullback` — the chosen pullback of `h₁₂.p₂` and
-`h₂₃.p₁` over `X₂`, which is the derived commutative square (1.7) of
-[Kahn, arXiv:2404.00868] — these are the two squares through which the pasting
-law for base change morphisms decomposes the rectangle over `X₁ → S ← X₃`. -/
-@[simps pullback p₁ p₂ p]
-noncomputable def chosenPullback₁₃ (h : ChosenPullback₃ h₁₂ h₂₃ h₁₃) :
-    ChosenPullback h₁₂.p₁ h₁₃.p₁ where
-  pullback := h.pullback
-  p₁ := h.p₁₂
-  p₂ := h.p₁₃
-  condition := h.isPullback₁.w
-  isLimit := h.isPullback₁.isLimit
-  p := h.p₁
-  hp₁ := h.p₁₂_p₁
-
-end Limits.ChosenPullback₃
-
 namespace Pseudofunctor
 
 open LocallyDiscreteOpToCat

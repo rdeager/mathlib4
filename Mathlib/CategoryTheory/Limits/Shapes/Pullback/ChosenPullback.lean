@@ -116,6 +116,32 @@ abbrev Diagonal := h.LiftStruct (𝟙 X) (𝟙 X) f
 
 instance : Nonempty h.Diagonal := by apply LiftStruct.nonempty <;> cat_disch
 
+section
+
+variable {A B Z W : C} {u : A ⟶ B} {v : B ⟶ Z} {w : W ⟶ Z}
+
+/-- Pasting a chosen pullback `ht` of `(u, hb.p₁)` on top of a chosen pullback
+`hb` of `(v, w)`: the pullback of `ht` is a chosen pullback of `(u ≫ v, w)`.
+The composite legs are taken as explicit arguments so that callers can supply
+their preferred spellings. -/
+noncomputable def paste (hb : ChosenPullback v w) (ht : ChosenPullback u hb.p₁)
+    (uv : A ⟶ Z) (q : ht.pullback ⟶ W)
+    (huv : u ≫ v = uv := by cat_disch)
+    (hq : ht.p₂ ≫ hb.p₂ = q := by cat_disch) :
+    ChosenPullback uv w where
+  pullback := ht.pullback
+  p₁ := ht.p₁
+  p₂ := q
+  condition := by
+    subst huv hq
+    simp only [← Category.assoc, ht.condition]
+    simp only [Category.assoc, hb.condition]
+  isLimit := by
+    subst huv hq
+    exact (ht.isPullback.paste_vert hb.isPullback).isLimit
+
+end
+
 end ChosenPullback
 
 variable {X₁ X₂ X₃ S : C} {f₁ : X₁ ⟶ S} {f₂ : X₂ ⟶ S} {f₃ : X₃ ⟶ S}
@@ -245,6 +271,19 @@ lemma isPullback₃ : IsPullback h.p₁₃ h.p₂₃ h₁₃.p₂ h₂₃.p₂ :
         h.exists_lift (a ≫ h₁₃.p₁) (b ≫ h₂₃.p₁) (a ≫ h₁₃.p₂) _ rfl
           (by simpa using w.symm =≫ f₃) (by simp)
       exact ⟨φ, by cat_disch, by cat_disch⟩)
+
+/-- The wide pullback of `(f₁, f₂, f₃)` is also a chosen pullback of `h₁₂.p₁`
+and `h₁₃.p₁` over `X₁`, via the projections `p₁₂` and `p₁₃`: this packages
+`isPullback₁` as a `ChosenPullback`. -/
+@[simps pullback p₁ p₂ p]
+noncomputable def chosenPullback₁₃ : ChosenPullback h₁₂.p₁ h₁₃.p₁ where
+  pullback := h.pullback
+  p₁ := h.p₁₂
+  p₂ := h.p₁₃
+  condition := h.isPullback₁.w
+  isLimit := h.isPullback₁.isLimit
+  p := h.p₁
+  hp₁ := h.p₁₂_p₁
 
 end ChosenPullback₃
 

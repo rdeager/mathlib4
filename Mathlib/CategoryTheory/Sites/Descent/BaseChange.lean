@@ -42,37 +42,6 @@ namespace CategoryTheory
 
 open Opposite Limits Bicategory
 
-namespace Limits.ChosenPullback
-
-/- TODO(upstream): this constructor belongs in
-`Mathlib/CategoryTheory/Limits/Shapes/Pullback/ChosenPullback.lean`; it is
-stated here to keep this branch's build surface to new files only. -/
-
-variable {C : Type u} [Category.{v} C] {A B Z W : C} {u : A ⟶ B} {v : B ⟶ Z}
-  {w : W ⟶ Z}
-
-/-- Pasting a chosen pullback `ht` of `(u, hb.p₁)` on top of a chosen pullback
-`hb` of `(v, w)`: the pullback of `ht` is a chosen pullback of `(u ≫ v, w)`.
-The composite legs are taken as explicit arguments so that callers can supply
-their preferred spellings. -/
-noncomputable def paste (hb : ChosenPullback v w) (ht : ChosenPullback u hb.p₁)
-    (uv : A ⟶ Z) (q : ht.pullback ⟶ W)
-    (huv : u ≫ v = uv := by cat_disch)
-    (hq : ht.p₂ ≫ hb.p₂ = q := by cat_disch) :
-    ChosenPullback uv w where
-  pullback := ht.pullback
-  p₁ := ht.p₁
-  p₂ := q
-  condition := by
-    subst huv hq
-    simp only [← Category.assoc, ht.condition]
-    simp only [Category.assoc, hb.condition]
-  isLimit := by
-    subst huv hq
-    exact (ht.isPullback.paste_vert hb.isPullback).isLimit
-
-end Limits.ChosenPullback
-
 namespace Pseudofunctor
 
 open LocallyDiscreteOpToCat
