@@ -36,7 +36,7 @@ of the Bénabou–Roubaud comparison factor.
 
 @[expose] public section
 
-universe w₁ w₂ v₁ v₂ u₁ u₂ t v' v u' u
+universe t v' v u' u
 
 namespace CategoryTheory
 
@@ -46,131 +46,11 @@ namespace Pseudofunctor
 
 open LocallyDiscreteOpToCat
 
-section StrictBicategory
-
-/- TODO(upstream): the lemmas in this section belong in
-`Mathlib/CategoryTheory/Bicategory/Strict/Pseudofunctor.lean`, next to
-`isoMapOfCommSq_horiz_id`; they are stated here to keep this branch's
-build surface to new files only. -/
-
-variable {B : Type u₁} {B' : Type u₂} [Bicategory.{w₁, v₁} B]
-  [Strict B] [Bicategory.{w₂, v₂} B'] (F : B ⥤ᵖ B')
-
-/-- The structural isomorphism of a commutative square whose parallel sides
-are equal is the identity. -/
-lemma isoMapOfCommSq_self {X Y Z : B} {f : X ⟶ Y} {g : Y ⟶ Z}
-    (sq : CommSq f f g g) :
-    F.isoMapOfCommSq sq = Iso.refl _ := by
-  rw [F.isoMapOfCommSq_eq sq (f ≫ g) rfl]
-  exact Iso.symm_self_id _
-
-/-- The structural isomorphisms of two commutative squares glued along a
-common side compose to the structural isomorphism of the composite square. -/
-lemma isoMapOfCommSq_trans {X Y₁ Y₂ Y₃ Z : B}
-    {t₁ : X ⟶ Y₁} {t₂ : X ⟶ Y₂} {t₃ : X ⟶ Y₃}
-    {r₁ : Y₁ ⟶ Z} {r₂ : Y₂ ⟶ Z} {r₃ : Y₃ ⟶ Z}
-    (sq : CommSq t₁ t₂ r₁ r₂) (sq' : CommSq t₂ t₃ r₂ r₃)
-    (sq'' : CommSq t₁ t₃ r₁ r₃) :
-    F.isoMapOfCommSq sq ≪≫ F.isoMapOfCommSq sq' = F.isoMapOfCommSq sq'' := by
-  rw [F.isoMapOfCommSq_eq sq (t₁ ≫ r₁) rfl,
-    F.isoMapOfCommSq_eq sq' (t₁ ≫ r₁) (by rw [sq.w]),
-    F.isoMapOfCommSq_eq sq'' (t₁ ≫ r₁) rfl]
-  ext
-  simp
-
-/-- The structural isomorphism of a horizontally pasted commutative square
-is the pasting of the structural isomorphisms of the two component squares,
-conjugated by the structural isomorphisms of the composite functors. -/
-@[to_app (attr := reassoc)]
-lemma isoMapOfCommSq_paste {X Y₁ Y₂ Z₁ Z₂ Z₃ : B}
-    {t₁ : X ⟶ Y₁} {t₂ : Y₁ ⟶ Y₂} {l₁ : X ⟶ Z₁} {m : Y₁ ⟶ Z₂} {r₂ : Y₂ ⟶ Z₃}
-    {b₁ : Z₁ ⟶ Z₂} {b₂ : Z₂ ⟶ Z₃}
-    (sq₁ : CommSq t₁ l₁ m b₁) (sq₂ : CommSq t₂ m r₂ b₂)
-    (t : X ⟶ Y₂) (b : Z₁ ⟶ Z₃) (htc : t₁ ≫ t₂ = t) (hbc : b₁ ≫ b₂ = b)
-    (sq : CommSq t l₁ r₂ b) :
-    (F.isoMapOfCommSq sq).hom =
-      (F.mapComp' t₁ t₂ t htc).hom ▷ F.map r₂ ≫ (α_ _ _ _).hom ≫
-      F.map t₁ ◁ (F.isoMapOfCommSq sq₂).hom ≫ (α_ _ _ _).inv ≫
-      (F.isoMapOfCommSq sq₁).hom ▷ F.map b₂ ≫ (α_ _ _ _).hom ≫
-      F.map l₁ ◁ (F.mapComp' b₁ b₂ b hbc).inv := by
-  subst htc hbc
-  rw [F.isoMapOfCommSq_eq sq ((t₁ ≫ t₂) ≫ r₂) rfl,
-    F.isoMapOfCommSq_eq sq₁ (t₁ ≫ m) rfl,
-    F.isoMapOfCommSq_eq sq₂ (t₂ ≫ r₂) rfl]
-  simp only [Iso.trans_hom, Iso.symm_hom, Bicategory.whiskerLeft_comp,
-    Bicategory.comp_whiskerRight, Category.assoc]
-  rw [← F.mapComp'₀₂₃_inv_comp_mapComp'₀₁₃_hom_assoc t₁ t₂ r₂ (t₁ ≫ t₂)
-      (t₂ ≫ r₂) ((t₁ ≫ t₂) ≫ r₂) rfl rfl rfl,
-    ← F.mapComp'₀₁₃_inv_comp_mapComp'₀₂₃_hom_assoc t₁ m b₂ (t₁ ≫ m)
-      (t₂ ≫ r₂) ((t₁ ≫ t₂) ≫ r₂) rfl sq₂.w.symm (by simp),
-    ← F.mapComp'₀₂₃_inv_comp_mapComp'₀₁₃_hom l₁ b₁ b₂ (t₁ ≫ m)
-      (b₁ ≫ b₂) ((t₁ ≫ t₂) ≫ r₂) sq₁.w.symm rfl
-      (by simp only [Category.assoc, ← sq₂.w]),
-    Iso.hom_inv_id_assoc, Iso.hom_inv_id_assoc]
-
-/-- Component version of `isoMapOfCommSq_paste` for pseudofunctors to `Cat`,
-stated by hand without the (definitionally trivial) associator components: the
-`@[to_app]`-generated `isoMapOfCommSq_paste_app` interleaves `eqToHom`s between
-the four factors, which this version removes. -/
-@[reassoc]
-lemma isoMapOfCommSq_paste_app' (G : B ⥤ᵖ Cat.{v', u'})
-    {X Y₁ Y₂ Z₁ Z₂ Z₃ : B}
-    {t₁ : X ⟶ Y₁} {t₂ : Y₁ ⟶ Y₂} {l₁ : X ⟶ Z₁} {m : Y₁ ⟶ Z₂} {r₂ : Y₂ ⟶ Z₃}
-    {b₁ : Z₁ ⟶ Z₂} {b₂ : Z₂ ⟶ Z₃}
-    (sq₁ : CommSq t₁ l₁ m b₁) (sq₂ : CommSq t₂ m r₂ b₂)
-    (t : X ⟶ Y₂) (b : Z₁ ⟶ Z₃) (htc : t₁ ≫ t₂ = t) (hbc : b₁ ≫ b₂ = b)
-    (sq : CommSq t l₁ r₂ b) (N : (G.obj X)) :
-    (G.isoMapOfCommSq sq).hom.toNatTrans.app N =
-      (G.map r₂).toFunctor.map ((G.mapComp' t₁ t₂ t htc).hom.toNatTrans.app N) ≫
-      (G.isoMapOfCommSq sq₂).hom.toNatTrans.app ((G.map t₁).toFunctor.obj N) ≫
-      (G.map b₂).toFunctor.map ((G.isoMapOfCommSq sq₁).hom.toNatTrans.app N) ≫
-      (G.mapComp' b₁ b₂ b hbc).inv.toNatTrans.app ((G.map l₁).toFunctor.obj N) := by
-  have h := G.isoMapOfCommSq_paste_app sq₁ sq₂ t b htc hbc sq N
-  -- `respectTransparency false`: the `eqToHom`s left by `to_app` have rfl-defeq
-  -- endpoints whose spellings differ at the `instances` transparency.
-  set_option backward.isDefEq.respectTransparency false in
-    simpa using h
-
-end StrictBicategory
-
 variable {C : Type u} [Category.{v} C]
 
 section Coherence
 
 variable {F : Pseudofunctor (LocallyDiscrete Cᵒᵖ) Cat.{v', u'}}
-
-/- TODO(upstream): the two `pullHom` calculus lemmas below belong in
-`Mathlib/CategoryTheory/Sites/Descent/IsPrestack.lean`, next to `pullHom_id`
-and `pullHom_pullHom`. -/
-
-/- `respectTransparency false`: same root cause as `pullHom_id` and
-`pullHom_pullHom` in `IsPrestack.lean` (unfolding `pullHom` exposes the
-rfl-defeq `F.obj { as := op T } : Cat` vs `Bundled Category`). -/
-set_option backward.isDefEq.respectTransparency false in
-/-- `pullHom` is compatible with composition. -/
-@[reassoc]
-lemma pullHom_comp ⦃X₁ X₂ X₃ : C⦄ ⦃M₁ : F.obj (.mk (op X₁))⦄ ⦃M₂ : F.obj (.mk (op X₂))⦄
-    ⦃M₃ : F.obj (.mk (op X₃))⦄ ⦃Y : C⦄ ⦃f₁ : Y ⟶ X₁⦄ ⦃f₂ : Y ⟶ X₂⦄ ⦃f₃ : Y ⟶ X₃⦄
-    (φ : (F.map f₁.op.toLoc).toFunctor.obj M₁ ⟶ (F.map f₂.op.toLoc).toFunctor.obj M₂)
-    (ψ : (F.map f₂.op.toLoc).toFunctor.obj M₂ ⟶ (F.map f₃.op.toLoc).toFunctor.obj M₃)
-    ⦃Y' : C⦄ (g : Y' ⟶ Y) (gf₁ : Y' ⟶ X₁) (gf₂ : Y' ⟶ X₂) (gf₃ : Y' ⟶ X₃)
-    (hgf₁ : g ≫ f₁ = gf₁ := by cat_disch) (hgf₂ : g ≫ f₂ = gf₂ := by cat_disch)
-    (hgf₃ : g ≫ f₃ = gf₃ := by cat_disch) :
-    pullHom (φ ≫ ψ) g gf₁ gf₃ hgf₁ hgf₃ =
-      pullHom φ g gf₁ gf₂ hgf₁ hgf₂ ≫ pullHom ψ g gf₂ gf₃ hgf₂ hgf₃ := by
-  dsimp only [pullHom]
-  simp
-
-/- `respectTransparency false`: same root cause as `pullHom_comp` above. -/
-set_option backward.isDefEq.respectTransparency false in
-/-- Pulling back a morphism of the form `f₁^*(δ)` along `g` yields `(g ≫ f₁)^*(δ)`. -/
-@[reassoc]
-lemma pullHom_map ⦃X₁ : C⦄ ⦃M₁ M₂ : F.obj (.mk (op X₁))⦄ (δ : M₁ ⟶ M₂)
-    ⦃Y : C⦄ ⦃f₁ : Y ⟶ X₁⦄ ⦃Y' : C⦄ (g : Y' ⟶ Y) (gf₁ : Y' ⟶ X₁)
-    (hgf₁ : g ≫ f₁ = gf₁ := by cat_disch) :
-    pullHom ((F.map f₁.op.toLoc).toFunctor.map δ) g gf₁ gf₁ hgf₁ hgf₁ =
-      (F.map gf₁.op.toLoc).toFunctor.map δ := by
-  simp [pullHom]
 
 /- `respectTransparency false`: unfolding `pullHom` exposes the rfl-defeq
 `F.obj { as := op T } : Cat` vs `Bundled Category`, which the default

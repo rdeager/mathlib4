@@ -109,6 +109,35 @@ lemma pullHom_pullHom
     F.mapComp'₀₂₃_hom_comp_mapComp'_hom_whiskerRight_app_assoc _ _ _ _ _ _ _ rfl (by aesop)]
   simp [mapComp'_inv_naturality_assoc, ← reassoc_of% Cat.Hom₂.comp_app]
 
+/- `respectTransparency false`: same root cause as `pullHom_id` and
+`pullHom_pullHom` above (unfolding `pullHom` exposes the rfl-defeq
+`F.obj { as := op T } : Cat` vs `Bundled Category`). -/
+set_option backward.isDefEq.respectTransparency false in
+/-- `pullHom` is compatible with composition. -/
+@[reassoc]
+lemma pullHom_comp ⦃X₁ X₂ X₃ : C⦄ ⦃M₁ : F.obj (.mk (op X₁))⦄ ⦃M₂ : F.obj (.mk (op X₂))⦄
+    ⦃M₃ : F.obj (.mk (op X₃))⦄ ⦃Y : C⦄ ⦃f₁ : Y ⟶ X₁⦄ ⦃f₂ : Y ⟶ X₂⦄ ⦃f₃ : Y ⟶ X₃⦄
+    (φ : (F.map f₁.op.toLoc).toFunctor.obj M₁ ⟶ (F.map f₂.op.toLoc).toFunctor.obj M₂)
+    (ψ : (F.map f₂.op.toLoc).toFunctor.obj M₂ ⟶ (F.map f₃.op.toLoc).toFunctor.obj M₃)
+    ⦃Y' : C⦄ (g : Y' ⟶ Y) (gf₁ : Y' ⟶ X₁) (gf₂ : Y' ⟶ X₂) (gf₃ : Y' ⟶ X₃)
+    (hgf₁ : g ≫ f₁ = gf₁ := by cat_disch) (hgf₂ : g ≫ f₂ = gf₂ := by cat_disch)
+    (hgf₃ : g ≫ f₃ = gf₃ := by cat_disch) :
+    pullHom (φ ≫ ψ) g gf₁ gf₃ hgf₁ hgf₃ =
+      pullHom φ g gf₁ gf₂ hgf₁ hgf₂ ≫ pullHom ψ g gf₂ gf₃ hgf₂ hgf₃ := by
+  dsimp only [pullHom]
+  simp
+
+/- `respectTransparency false`: same root cause as `pullHom_comp` above. -/
+set_option backward.isDefEq.respectTransparency false in
+/-- Pulling back a morphism of the form `f₁^*(δ)` along `g` yields `(g ≫ f₁)^*(δ)`. -/
+@[reassoc]
+lemma pullHom_map ⦃X₁ : C⦄ ⦃M₁ M₂ : F.obj (.mk (op X₁))⦄ (δ : M₁ ⟶ M₂)
+    ⦃Y : C⦄ ⦃f₁ : Y ⟶ X₁⦄ ⦃Y' : C⦄ (g : Y' ⟶ Y) (gf₁ : Y' ⟶ X₁)
+    (hgf₁ : g ≫ f₁ = gf₁ := by cat_disch) :
+    pullHom ((F.map f₁.op.toLoc).toFunctor.map δ) g gf₁ gf₁ hgf₁ hgf₁ =
+      (F.map gf₁.op.toLoc).toFunctor.map δ := by
+  simp [pullHom]
+
 end LocallyDiscreteOpToCat
 
 open LocallyDiscreteOpToCat
