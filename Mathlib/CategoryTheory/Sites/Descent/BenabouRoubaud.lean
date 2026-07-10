@@ -21,8 +21,11 @@ chosen pullbacks `sq` and threefold pullbacks `sq₃`, we construct an equivalen
   morphisms `p₁^*(obj i₁) ⟶ p₂^*(obj i₂)` over chosen pullbacks
 
 The forward direction (coalgebra → descent) does not require the Beck–Chevalley condition.
-The backward direction (descent → coalgebra) requires that the base change morphisms
-arising from the pullback squares are isomorphisms [B-R §1.2, Chevalley condition].
+The backward direction (descent → coalgebra) requires that the base change morphisms are
+isomorphisms [B-R §1.2, Chevalley condition]: at the morphism level for the squares of the
+chosen family (the `[IsIso (baseChangeApp ...)]` binders), and, for the coassociativity of
+the comparison, also for the derived squares of the threefold pullbacks — whence the
+functor-level statements assume the global condition `Pseudofunctor.Chevalley`.
 
 Composing with the existing equivalence `DescentData'.descentDataEquivalence` yields
 an equivalence with `DescentData`, filling the TODO in `DescentDataAsCoalgebra.lean`.
@@ -46,7 +49,7 @@ The morphism-level comparisons `ξ` (`Pseudofunctor.forwardHom`) and `ζ`
 | `T^a = a^*a_*` | Comonad from `(F.map a.op.toLoc).adj` | Associated comonad [B-R §1.1] |
 | `M^a` (algebras) | `DescentDataAsCoalgebra` | Coalgebra category [B-R §1.1] |
 | `D(a)` (descent) | `DescentData'` / `DescentData` | Descent data category [B-R §1.3] |
-| Condition (C) | `hBC : IsIso (baseChangeApp ...)` | Chevalley condition [B-R §1.2] |
+| Condition (C) | `Pseudofunctor.Chevalley` | Chevalley condition [B-R §1.2] |
 | `K^a : D(a) → M^a` | `descentDataAsCoalgebraEquivDescentData'` | The B-R equivalence |
 
 Note: B-R uses `a_*` left adjoint to `a^*` (monad `T^a = a^*a_*`), while mathlib uses
@@ -59,15 +62,15 @@ Note: B-R uses `a_*` left adjoint to `a^*` (monad `T^a = a^*a_*`), while mathlib
 | `χ` (base change) | `baseChangeApp` | Eq (1.2): `η ≫ r(iso ≫ p₂^*(ε))` |
 | `ξ(φ)` | `forwardHom` | Eq (1.3): `p₂^*(ε) ∘ iso ∘ p₁^*(φ)` |
 | `ζ(ψ)` | `backwardHom` | `χ⁻¹ ∘ (p₁)_*(ψ) ∘ η` |
-| Exchange condition | `hBC` hypothesis | Definition 2.1 |
+| Exchange condition | `Pseudofunctor.Chevalley` | Definition 2.1 |
 | `Δ^*(ξ(φ)) = φ ∘ η` | `pullHom'_hom_self` | Theorem 4.2 (unit condition) |
 | Cocycle condition | `pullHom'_forwardHom_comp` | Proposition 3.3 (associativity) |
 
 ## Main definitions
 
 * `DescentDataAsCoalgebra.toDescentData'Functor`: forward functor (no BC needed)
-* `DescentData'.fromDescentDataAsCoalgebraFunctor`: backward functor (requires BC)
-* `descentDataAsCoalgebraEquivDescentData'`: the equivalence (requires BC)
+* `DescentData'.fromDescentDataAsCoalgebraFunctor`: backward functor (requires `F.Chevalley`)
+* `descentDataAsCoalgebraEquivDescentData'`: the equivalence (requires `F.Chevalley`)
 * `descentDataAsCoalgebraEquivDescentData`: composed with `descentDataEquivalence`
 
 ## Implementation notes
@@ -98,6 +101,38 @@ universe t v' v u' u
 namespace CategoryTheory
 
 open Bicategory Opposite Limits
+
+namespace Limits.ChosenPullback₃
+
+/- TODO(upstream): this definition belongs in
+`Mathlib/CategoryTheory/Limits/Shapes/Pullback/ChosenPullback.lean`, next to
+`ChosenPullback₃.isPullback₁`; it is stated here to keep this branch's build
+surface to new files only. -/
+
+variable {C : Type u} [Category.{v} C] {X₁ X₂ X₃ S : C}
+  {f₁ : X₁ ⟶ S} {f₂ : X₂ ⟶ S} {f₃ : X₃ ⟶ S}
+  {h₁₂ : ChosenPullback f₁ f₂} {h₂₃ : ChosenPullback f₂ f₃}
+  {h₁₃ : ChosenPullback f₁ f₃}
+
+/-- The second derived pullback square of a threefold pullback: the wide
+pullback is also a chosen pullback of `h₁₂.p₁` and `h₁₃.p₁` over `X₁`, via the
+projections `p₁₂` and `p₁₃` (`isPullback₁`). Together with
+`ChosenPullback₃.chosenPullback` — the chosen pullback of `h₁₂.p₂` and
+`h₂₃.p₁` over `X₂`, which is the derived commutative square (1.7) of
+[Kahn, arXiv:2404.00868] — these are the two squares through which the pasting
+law for base change morphisms decomposes the rectangle over `X₁ → S ← X₃`. -/
+@[simps pullback p₁ p₂ p]
+noncomputable def chosenPullback₁₃ (h : ChosenPullback₃ h₁₂ h₂₃ h₁₃) :
+    ChosenPullback h₁₂.p₁ h₁₃.p₁ where
+  pullback := h.pullback
+  p₁ := h.p₁₂
+  p₂ := h.p₁₃
+  condition := h.isPullback₁.w
+  isLimit := h.isPullback₁.isLimit
+  p := h.p₁
+  hp₁ := h.p₁₂_p₁
+
+end Limits.ChosenPullback₃
 
 namespace Pseudofunctor
 
@@ -412,8 +447,11 @@ noncomputable def DescentDataAsCoalgebra.toDescentData'Functor :
 /-! ### Backward direction: descent data to coalgebras
 
 [B-R §1.2, Kahn §2.1] The Beck–Chevalley (exchange) condition states that the
-base change morphism `χ` is an isomorphism for each pullback square. Under this
-condition the backward functor sends a descent datum to the coalgebra with
+base change morphism `χ` is an isomorphism for each pullback square; the
+coassociativity of the backward comparison needs it for the derived squares of
+the threefold pullbacks as well, which is why the functor-level statements
+assume the global Chevalley condition `F.Chevalley`. Under this condition the
+backward functor sends a descent datum to the coalgebra with
 structure map `backwardHom i₁ i₂ (D.hom i₁ i₂) = χ⁻¹ ∘ (p₁)_*(D.hom) ∘ η`
 (the Eilenberg–Moore comparison of B-R §1.1). -/
 
@@ -482,35 +520,24 @@ of `D.hom i₂ i₃` agrees with `p₁^*` of the backward comparison of
 this is equivalent to the coassociativity of the backward comparison family
 (the `coassoc` field of `toDescentDataAsCoalgebraObj`).
 
-The `sorry`: this is the one point of the Bénabou–Roubaud comparison where
-the Beck–Chevalley hypothesis for the chosen pullback squares `sq i₁ i₂`
-alone does not suffice, matching the fine print of [Kahn, arXiv:2404.00868]:
-the converse direction of Prop. 3.3 there uses the injectivity of the map ρ
+This is the one point of the Bénabou–Roubaud comparison where the
+Beck–Chevalley hypothesis for the chosen pullback squares `sq i₁ i₂` alone
+does not suffice, matching the fine print of [Kahn, arXiv:2404.00868]: the
+converse direction of Prop. 3.3 there uses the injectivity of the map ρ
 (Kahn, Eq. (1.9)), which Kahn derives (Hypothesis 3.2) from the *weak
-exchange condition* — the base change morphism being an epimorphism — for
-the derived commutative square (Kahn, Eq. (1.7)); in our notation
-```
-  (sq₃ i₁ i₂ i₃).pullback --p₂₃--> (sq i₂ i₃).pullback
-            |                             |
-           p₁₂                        (sq i₂ i₃).p₁
-            ↓                             ↓
-  (sq i₁ i₂).pullback --(sq i₁ i₂).p₂--> X i₂
-```
-which relates the threefold pullback to the twofold ones and is *not* of the
-form `sq i j`. Equivalently (by the pasting law for base change morphisms),
-it suffices that the base change morphism of any one of the three analogous
-derived squares of `sq₃ i₁ i₂ i₃` be a split epimorphism. Options:
-1. generalize `baseChangeApp` from the family-indexed squares to arbitrary
-   commutative squares and strengthen the hypothesis of the backward
-   direction to also cover the derived squares (harmless in the intended
-   applications, where base change holds for all pullback squares);
-2. find a proof from `hBC` alone (Kahn's Hypothesis 3.2 suggests none exists
-   at this level of generality).
-Deciding between these is the design question for the Zulip thread. -/
-lemma DescentData'.coassoc_backwardHom
-    (D : (F.comp Adj.forget₁).DescentData' sq sq₃) (i₁ i₂ i₃ : ι)
-    [IsIso (baseChangeApp F sq i₂ i₃ (D.obj i₃))]
-    [IsIso (baseChangeApp F sq i₁ i₃ (D.obj i₃))] :
+exchange condition* for the derived commutative square (Kahn, Eq. (1.7)) —
+`(sq₃ i₁ i₂ i₃).chosenPullback`, which relates the threefold pullback to the
+twofold ones and is *not* of the form `sq i j`. This is why the lemma assumes
+the global Chevalley condition `F.Chevalley`: the proof post-composes with the
+(invertible) base change morphisms of the two derived squares
+`(sq₃ i₁ i₂ i₃).chosenPullback` and `(sq₃ i₁ i₂ i₃).chosenPullback₁₃`,
+rewrites the structural isomorphism through the exchange identity obtained by
+applying the pasting law `baseChangeApp'_paste` to the two decompositions of
+the rectangle over `X i₁ ⋯ S ⋯ X i₃`, and reduces to the cocycle condition of
+`D` over the threefold pullback. In the intended applications the global
+condition is harmless: base change holds for all pullback squares. -/
+lemma DescentData'.coassoc_backwardHom [F.Chevalley]
+    (D : (F.comp Adj.forget₁).DescentData' sq sq₃) (i₁ i₂ i₃ : ι) :
     D.hom i₁ i₂ ≫
       ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
         (backwardHom i₂ i₃ (D.hom i₂ i₃)) =
@@ -519,19 +546,319 @@ lemma DescentData'.coassoc_backwardHom
       ((F.comp Adj.forget₁).isoMapOfCommSq
         (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
         ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) := by
-  sorry
+  -- The inverse base change inside each backward comparison cancels against
+  -- the post-composed base change morphism: `ζ ≫ χ = η ≫ (p₁)_*(ψ)`.
+  have hfuse₂₃ : backwardHom i₂ i₃ (D.hom i₂ i₃) ≫
+      baseChangeApp F sq i₂ i₃ (D.obj i₃) =
+      (F.map (sq i₂ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₂) ≫
+      (F.map (sq i₂ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₂ i₃) := by
+    dsimp only [backwardHom]
+    -- Hatch (see Implementation notes): unfolding `backwardHom`.
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc, IsIso.inv_hom_id, Category.comp_id]
+  have hfuse₁₃ : backwardHom i₁ i₃ (D.hom i₁ i₃) ≫
+      baseChangeApp F sq i₁ i₃ (D.obj i₃) =
+      (F.map (sq i₁ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₁) ≫
+      (F.map (sq i₁ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₁ i₃) := by
+    dsimp only [backwardHom]
+    -- Hatch (see Implementation notes): unfolding `backwardHom`.
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc, IsIso.inv_hom_id, Category.comp_id]
+  -- The same fusions, functored under `p₂^*` resp. `p₁^*` of the base square.
+  have hfuseP₂₃ : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      (backwardHom i₂ i₃ (D.hom i₂ i₃)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        (baseChangeApp F sq i₂ i₃ (D.obj i₃)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        ((F.map (sq i₂ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₂)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        ((F.map (sq i₂ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₂ i₃)) := by
+    rw [← Functor.map_comp, ← Functor.map_comp]
+    exact Functor.congr_map _ hfuse₂₃
+  have hfuseP₁₃ : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+      (backwardHom i₁ i₃ (D.hom i₁ i₃)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (baseChangeApp F sq i₁ i₃ (D.obj i₃)) =
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        ((F.map (sq i₁ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₁)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        ((F.map (sq i₁ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₁ i₃)) := by
+    rw [← Functor.map_comp, ← Functor.map_comp]
+    exact Functor.congr_map _ hfuse₁₃
+  -- Naturality of the base change of the first derived square at `D.hom i₂ i₃`.
+  have hnatcp : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      ((F.map (sq i₂ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₂ i₃)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback
+        ((F.map (sq i₂ i₃).p₂.op.toLoc).l.toFunctor.obj (D.obj i₃)) =
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback
+        (((F.comp Adj.forget₁).map (sq i₂ i₃).p₁.op.toLoc).toFunctor.obj
+          (D.obj i₂)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc).toFunctor.map
+          (D.hom i₂ i₃)) :=
+    (baseChangeApp'_naturality F (sq₃ i₁ i₂ i₃).chosenPullback
+      (D.hom i₂ i₃)).symm
+  -- Naturality of the base change of the second derived square at `D.hom i₁ i₃`.
+  have hnatdp : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+      ((F.map (sq i₁ i₃).p₁.op.toLoc).r.toFunctor.map (D.hom i₁ i₃)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+        ((F.map (sq i₁ i₃).p₂.op.toLoc).l.toFunctor.obj (D.obj i₃)) =
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+        (((F.comp Adj.forget₁).map (sq i₁ i₃).p₁.op.toLoc).toFunctor.obj
+          (D.obj i₁)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁₃.op.toLoc).toFunctor.map
+          (D.hom i₁ i₃)) :=
+    (baseChangeApp'_naturality F (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+      (D.hom i₁ i₃)).symm
+  -- The unit–χ identity for the two derived squares.
+  have hucp : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      ((F.map (sq i₂ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₂)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback
+        (((F.comp Adj.forget₁).map (sq i₂ i₃).p₁.op.toLoc).toFunctor.obj
+          (D.obj i₂)) =
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj (D.obj i₂)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).isoMapOfCommSq
+          (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback)).hom.toNatTrans.app
+          (D.obj i₂)) :=
+    map_unit_baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback (D.obj i₂)
+  have hudp : ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+      ((F.map (sq i₁ i₃).p₁.op.toLoc).adj.unit.toNatTrans.app (D.obj i₁)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+        (((F.comp Adj.forget₁).map (sq i₁ i₃).p₁.op.toLoc).toFunctor.obj
+          (D.obj i₁)) =
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.obj (D.obj i₁)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).isoMapOfCommSq
+          (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback₁₃)).hom.toNatTrans.app
+          (D.obj i₁)) :=
+    map_unit_baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback₁₃ (D.obj i₁)
+  -- Naturality of the unit of the threefold-pullback adjunction at `D.hom i₁ i₂`.
+  have hun : D.hom i₁ i₂ ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₂.op.toLoc).l.toFunctor.obj (D.obj i₂)) =
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).adj.unit.toNatTrans.app
+        ((F.map (sq i₁ i₂).p₁.op.toLoc).l.toFunctor.obj (D.obj i₁)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).toFunctor.map
+          (D.hom i₁ i₂)) :=
+    (Adj.unit_naturality _ (D.hom i₁ i₂)).symm
+  -- The structural isomorphism of the base square, expanded over its diagonal.
+  have hiso12 : ((F.comp Adj.forget₁).isoMapOfCommSq
+      (pbCommSq sq i₁ i₂)).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) =
+      ((F.comp Adj.forget₁).mapComp' (f i₁).op.toLoc (sq i₁ i₂).p₁.op.toLoc
+        (sq i₁ i₂).p.op.toLoc (by rw [← (sq i₁ i₂).hp₁]; rfl)).inv.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+      ((F.comp Adj.forget₁).mapComp' (f i₂).op.toLoc (sq i₁ i₂).p₂.op.toLoc
+        (sq i₁ i₂).p.op.toLoc (by rw [← (sq i₁ i₂).hp₂]; rfl)).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) := by
+    rw [(F.comp Adj.forget₁).isoMapOfCommSq_eq (pbCommSq sq i₁ i₂)
+      (sq i₁ i₂).p.op.toLoc (by rw [← (sq i₁ i₂).hp₁]; rfl)]
+    simp only [Iso.trans_hom, Iso.symm_hom, Cat.Hom₂.comp_app]
+  -- The exchange identity: applying the pasting law `baseChangeApp'_paste` to
+  -- the two decompositions of the rectangle over `X i₁ ⋯ S ⋯ X i₃` (through
+  -- `sq i₂ i₃` + `chosenPullback`, resp. `sq i₁ i₃` + `chosenPullback₁₃`) and
+  -- using that both pastings have definitionally equal base change morphisms.
+  have hK : ((F.comp Adj.forget₁).mapComp' (f i₂).op.toLoc (sq i₁ i₂).p₂.op.toLoc
+      (sq i₁ i₂).p.op.toLoc (by rw [← (sq i₁ i₂).hp₂]; rfl)).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        (baseChangeApp F sq i₂ i₃ (D.obj i₃)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback
+        ((F.map (sq i₂ i₃).p₂.op.toLoc).l.toFunctor.obj (D.obj i₃)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+          (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+          (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃)) =
+      ((F.comp Adj.forget₁).mapComp' (f i₁).op.toLoc (sq i₁ i₂).p₁.op.toLoc
+        (sq i₁ i₂).p.op.toLoc (by rw [← (sq i₁ i₂).hp₁]; rfl)).hom.toNatTrans.app
+        ((F.map (f i₃).op.toLoc).r.toFunctor.obj (D.obj i₃)) ≫
+      ((F.comp Adj.forget₁).map (sq i₁ i₂).p₁.op.toLoc).toFunctor.map
+        (baseChangeApp F sq i₁ i₃ (D.obj i₃)) ≫
+      baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+        ((F.map (sq i₁ i₃).p₂.op.toLoc).l.toFunctor.obj (D.obj i₃)) ≫
+      (F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).mapComp' (sq i₁ i₃).p₂.op.toLoc
+          (sq₃ i₁ i₂ i₃).p₁₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+          (by rw [← (sq₃ i₁ i₂ i₃).p₁₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃)) :=
+    (baseChangeApp'_paste F (sq i₂ i₃) (sq₃ i₁ i₂ i₃).chosenPullback
+      ((sq i₁ i₂).p) ((sq₃ i₁ i₂ i₃).p₃) ((sq i₁ i₂).hp₂)
+      ((sq₃ i₁ i₂ i₃).p₂₃_p₃) (D.obj i₃)).symm.trans
+      (baseChangeApp'_paste F (sq i₁ i₃) (sq₃ i₁ i₂ i₃).chosenPullback₁₃
+        ((sq i₁ i₂).p) ((sq₃ i₁ i₂ i₃).p₃) ((sq i₁ i₂).hp₁)
+        ((sq₃ i₁ i₂ i₃).p₁₃_p₃) (D.obj i₃))
+  -- The structural isomorphisms of the derived squares, expanded over their
+  -- diagonals.
+  have hicp : ((F.comp Adj.forget₁).isoMapOfCommSq
+      (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback)).hom.toNatTrans.app
+        (D.obj i₂) =
+      ((F.comp Adj.forget₁).mapComp' (sq i₁ i₂).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc (sq₃ i₁ i₂ i₃).p₂.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₂]; rfl)).inv.toNatTrans.app (D.obj i₂) ≫
+      ((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₁.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₂.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₂]; rfl)).hom.toNatTrans.app (D.obj i₂) := by
+    rw [(F.comp Adj.forget₁).isoMapOfCommSq_eq
+      (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback)
+      (sq₃ i₁ i₂ i₃).p₂.op.toLoc (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₂]; rfl)]
+    simp only [Iso.trans_hom, Iso.symm_hom, Cat.Hom₂.comp_app]
+    rfl
+  have hidp : ((F.comp Adj.forget₁).isoMapOfCommSq
+      (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback₁₃)).hom.toNatTrans.app
+        (D.obj i₁) =
+      ((F.comp Adj.forget₁).mapComp' (sq i₁ i₂).p₁.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc (sq₃ i₁ i₂ i₃).p₁.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₁]; rfl)).inv.toNatTrans.app (D.obj i₁) ≫
+      ((F.comp Adj.forget₁).mapComp' (sq i₁ i₃).p₁.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₁₃.op.toLoc (sq₃ i₁ i₂ i₃).p₁.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₁₃_p₁]; rfl)).hom.toNatTrans.app (D.obj i₁) := by
+    rw [(F.comp Adj.forget₁).isoMapOfCommSq_eq
+      (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback₁₃)
+      (sq₃ i₁ i₂ i₃).p₁.op.toLoc (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₁]; rfl)]
+    simp only [Iso.trans_hom, Iso.symm_hom, Cat.Hom₂.comp_app]
+    rfl
+  -- The inner identity: the cocycle condition of `D` over the threefold
+  -- pullback, conjugated by the structural isomorphisms of the derived
+  -- squares.
+  have hI : ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).toFunctor.map
+      (D.hom i₁ i₂) ≫
+      ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback)).hom.toNatTrans.app
+        (D.obj i₂) ≫
+      ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc).toFunctor.map
+        (D.hom i₂ i₃) ≫
+      ((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃) =
+      ((F.comp Adj.forget₁).isoMapOfCommSq
+        (pbCommSq' (sq₃ i₁ i₂ i₃).chosenPullback₁₃)).hom.toNatTrans.app
+        (D.obj i₁) ≫
+      ((F.comp Adj.forget₁).map (sq₃ i₁ i₂ i₃).p₁₃.op.toLoc).toFunctor.map
+        (D.hom i₁ i₃) ≫
+      ((F.comp Adj.forget₁).mapComp' (sq i₁ i₃).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₁₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₁₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃) := by
+    have hcoc := D.pullHom'_hom_comp i₁ i₂ i₃
+    rw [DescentData'.pullHom'₁₂_eq_pullHom_of_chosenPullback₃,
+      DescentData'.pullHom'₂₃_eq_pullHom_of_chosenPullback₃,
+      DescentData'.pullHom'₁₃_eq_pullHom_of_chosenPullback₃] at hcoc
+    set_option backward.isDefEq.respectTransparency false in
+      dsimp only [pullHom] at hcoc
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc] at hcoc
+    haveI : IsIso (((F.comp Adj.forget₁).mapComp' (sq i₁ i₂).p₁.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc (sq₃ i₁ i₂ i₃).p₁.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₁]; rfl)).hom.toNatTrans.app (D.obj i₁)) :=
+      ⟨((F.comp Adj.forget₁).mapComp' (sq i₁ i₂).p₁.op.toLoc
+          (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc (sq₃ i₁ i₂ i₃).p₁.op.toLoc
+          (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₁]; rfl)).inv.toNatTrans.app (D.obj i₁),
+        Cat.Hom.hom_inv_id_toNatTrans_app _ _,
+        Cat.Hom.inv_hom_id_toNatTrans_app _ _⟩
+    set_option backward.isDefEq.respectTransparency false in
+      rw [hicp, hidp]
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc]
+    set_option backward.isDefEq.respectTransparency false in
+      rw [← cancel_epi (((F.comp Adj.forget₁).mapComp' (sq i₁ i₂).p₁.op.toLoc
+      (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc (sq₃ i₁ i₂ i₃).p₁.op.toLoc
+      (by rw [← (sq₃ i₁ i₂ i₃).p₁₂_p₁]; rfl)).hom.toNatTrans.app (D.obj i₁)),
+      Cat.Hom.hom_inv_id_toNatTrans_app_assoc]
+    exact hcoc
+  -- Post-compose both sides with the (invertible, by the global Chevalley
+  -- condition) base change morphisms of `sq i₂ i₃` and of the first derived
+  -- square, and with the compositor of the composite second leg; then compare.
+  haveI : IsIso (((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+      (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+      (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃)) :=
+    ⟨((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).hom.toNatTrans.app (D.obj i₃),
+      Cat.Hom.inv_hom_id_toNatTrans_app _ _,
+      Cat.Hom.hom_inv_id_toNatTrans_app _ _⟩
+  haveI hχ : IsIso (baseChangeApp F sq i₂ i₃ (D.obj i₃)) :=
+    isIso_baseChangeApp F sq i₂ i₃ (D.obj i₃)
+  haveI : IsIso (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      (baseChangeApp F sq i₂ i₃ (D.obj i₃))) :=
+    ⟨((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+        (inv (baseChangeApp F sq i₂ i₃ (D.obj i₃)) (I := hχ)),
+      by
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp, IsIso.hom_inv_id, Functor.map_id],
+      by
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp, IsIso.inv_hom_id, Functor.map_id]⟩
+  haveI : IsIso ((F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+      (((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃))) :=
+    ⟨(F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+        (((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+          (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+          (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).hom.toNatTrans.app (D.obj i₃)),
+      by
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp, Cat.Hom.inv_hom_id_toNatTrans_app,
+            Functor.map_id],
+      by
+        set_option backward.isDefEq.respectTransparency false in
+          rw [← Functor.map_comp, Cat.Hom.hom_inv_id_toNatTrans_app,
+            Functor.map_id]⟩
+  set_option backward.isDefEq.respectTransparency false in
+  rw [← cancel_mono (((F.comp Adj.forget₁).map (sq i₁ i₂).p₂.op.toLoc).toFunctor.map
+      (baseChangeApp F sq i₂ i₃ (D.obj i₃))),
+    ← cancel_mono (baseChangeApp' F (sq₃ i₁ i₂ i₃).chosenPullback
+      ((F.map (sq i₂ i₃).p₂.op.toLoc).l.toFunctor.obj (D.obj i₃))),
+    ← cancel_mono ((F.map (sq₃ i₁ i₂ i₃).p₁₂.op.toLoc).r.toFunctor.map
+      (((F.comp Adj.forget₁).mapComp' (sq i₂ i₃).p₂.op.toLoc
+        (sq₃ i₁ i₂ i₃).p₂₃.op.toLoc (sq₃ i₁ i₂ i₃).p₃.op.toLoc
+        (by rw [← (sq₃ i₁ i₂ i₃).p₂₃_p₃]; rfl)).inv.toNatTrans.app (D.obj i₃)))]
+  set_option backward.isDefEq.respectTransparency false in
+    simp only [Category.assoc]
+  -- Left-hand side: fuse, exchange with the derived base change, unit–χ,
+  -- unit naturality.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hfuseP₂₃]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hnatcp]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hucp]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hun]
+  -- Right-hand side: expand the structural isomorphism, apply the exchange
+  -- identity, then the same three moves for the second derived square.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [hiso12]
+  set_option backward.isDefEq.respectTransparency false in
+    simp only [Category.assoc]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [hK, Cat.Hom.inv_hom_id_toNatTrans_app_assoc]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hfuseP₁₃]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hnatdp]
+  set_option backward.isDefEq.respectTransparency false in
+    rw [reassoc_of% hudp]
+  -- Both sides are now `η ≫ (p₁₂)_*(—)`-chains; fuse and conclude by the
+  -- conjugated cocycle condition.
+  set_option backward.isDefEq.respectTransparency false in
+    rw [← Functor.map_comp, ← Functor.map_comp, ← Functor.map_comp,
+      ← Functor.map_comp, ← Functor.map_comp, hI]
 
 variable (F) in
 /-- [B-R Theorem, backward direction] From standard descent data to
-coalgebra-style data; requires the Beck–Chevalley condition. -/
-noncomputable def DescentData'.toDescentDataAsCoalgebraObj
-    (hBC : ∀ (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj),
-      IsIso (baseChangeApp F sq i₁ i₂ M))
+coalgebra-style data; requires the global Chevalley condition (see
+`DescentData'.coassoc_backwardHom` for why the Beck–Chevalley hypothesis for
+the squares of the chosen family alone does not suffice). -/
+noncomputable def DescentData'.toDescentDataAsCoalgebraObj [F.Chevalley]
     (D : (F.comp Adj.forget₁).DescentData' sq sq₃) :
     F.DescentDataAsCoalgebra f where
   obj := D.obj
-  hom i₁ i₂ := backwardHom i₁ i₂ (D.hom i₁ i₂) (hBC := hBC i₁ i₂ (D.obj i₂))
-  counit i := counit_backwardHom F sq sq₃ D i (hBC := hBC i i (D.obj i))
+  hom i₁ i₂ := backwardHom i₁ i₂ (D.hom i₁ i₂)
+  counit i := counit_backwardHom F sq sq₃ D i
   coassoc i₁ i₂ i₃ := by
     -- Since `backwardHom ∘ forwardHom = id`, it suffices to compare the
     -- images of the two sides under the forward comparison, which the
@@ -560,12 +887,10 @@ noncomputable def DescentData'.toDescentDataAsCoalgebraObj
 
 variable (F) in
 /-- [B-R Theorem, backward direction] Backward functor from standard descent
-data to coalgebra-style data; requires the Beck–Chevalley condition. -/
-noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctor
-    (hBC : ∀ (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj),
-      IsIso (baseChangeApp F sq i₁ i₂ M)) :
+data to coalgebra-style data; requires the global Chevalley condition. -/
+noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctor [F.Chevalley] :
     (F.comp Adj.forget₁).DescentData' sq sq₃ ⥤ F.DescentDataAsCoalgebra f where
-  obj D := DescentData'.toDescentDataAsCoalgebraObj F sq sq₃ hBC D
+  obj D := DescentData'.toDescentDataAsCoalgebraObj F sq sq₃ D
   map {D₁ D₂} φ :=
     { hom i := φ.hom i
       comm i₁ i₂ := by
@@ -605,20 +930,18 @@ noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctor
 
 /-! ### The equivalence
 
-[B-R Theorem] Under Beck–Chevalley, the forward and backward functors form an
-equivalence of categories. -/
+[B-R Theorem] Under the global Chevalley condition, the forward and backward
+functors form an equivalence of categories. -/
 
 variable (F) in
-/-- **Bénabou–Roubaud theorem.** Under the Beck–Chevalley condition,
+/-- **Bénabou–Roubaud theorem.** Under the global Chevalley condition,
 coalgebra-style descent data is equivalent to standard descent data over
 chosen pullbacks. -/
-noncomputable def descentDataAsCoalgebraEquivDescentData'
-    (hBC : ∀ (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj),
-      IsIso (baseChangeApp F sq i₁ i₂ M)) :
+noncomputable def descentDataAsCoalgebraEquivDescentData' [F.Chevalley] :
     F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData' sq sq₃ :=
   Equivalence.mk
     (DescentDataAsCoalgebra.toDescentData'Functor F sq sq₃)
-    (DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃ hBC)
+    (DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃)
     (NatIso.ofComponents
       (fun D ↦ DescentDataAsCoalgebra.isoMk (fun i ↦ Iso.refl _) (fun i₁ i₂ ↦ by
         -- Hatch (see Implementation notes): identity/composition cleanup
@@ -654,47 +977,13 @@ noncomputable def descentDataAsCoalgebraEquivDescentData'
             DescentData'.fromDescentDataAsCoalgebraFunctor]))
 
 variable (F) in
-/-- **Bénabou–Roubaud theorem, full version.** Under the Beck–Chevalley
+/-- **Bénabou–Roubaud theorem, full version.** Under the global Chevalley
 condition, coalgebra-style descent data is equivalent to descent data,
 filling the TODO in `DescentDataAsCoalgebra.lean`. -/
-noncomputable def descentDataAsCoalgebraEquivDescentData
-    (hBC : ∀ (i₁ i₂ : ι) (M : (F.obj (.mk (op (X i₂)))).obj),
-      IsIso (baseChangeApp F sq i₁ i₂ M)) :
+noncomputable def descentDataAsCoalgebraEquivDescentData [F.Chevalley] :
     F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData f :=
-  (descentDataAsCoalgebraEquivDescentData' F sq sq₃ hBC).trans
+  (descentDataAsCoalgebraEquivDescentData' F sq sq₃).trans
     (DescentData'.descentDataEquivalence _ _ _)
-
-/-! ### The equivalence under the global Chevalley condition
-
-Under the global predicate `F.Chevalley` (the base change morphism of *every*
-chosen pullback square in `C` is an isomorphism), the Beck–Chevalley
-hypothesis of the backward direction is automatic. -/
-
-variable (F) in
-/-- [B-R Theorem, backward direction] Backward functor from standard descent
-data to coalgebra-style data, under the global Chevalley condition. -/
-noncomputable def DescentData'.fromDescentDataAsCoalgebraFunctorOfChevalley
-    [F.Chevalley] :
-    (F.comp Adj.forget₁).DescentData' sq sq₃ ⥤ F.DescentDataAsCoalgebra f :=
-  DescentData'.fromDescentDataAsCoalgebraFunctor F sq sq₃
-    fun _ _ _ ↦ inferInstance
-
-variable (F) in
-/-- **Bénabou–Roubaud theorem** under the global Chevalley condition:
-coalgebra-style descent data is equivalent to standard descent data over
-chosen pullbacks. -/
-noncomputable def descentDataAsCoalgebraEquivDescentData'OfChevalley
-    [F.Chevalley] :
-    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData' sq sq₃ :=
-  descentDataAsCoalgebraEquivDescentData' F sq sq₃ fun _ _ _ ↦ inferInstance
-
-variable (F) in
-/-- **Bénabou–Roubaud theorem, full version** under the global Chevalley
-condition: coalgebra-style descent data is equivalent to descent data. -/
-noncomputable def descentDataAsCoalgebraEquivDescentDataOfChevalley
-    [F.Chevalley] :
-    F.DescentDataAsCoalgebra f ≌ (F.comp Adj.forget₁).DescentData f :=
-  descentDataAsCoalgebraEquivDescentData F sq sq₃ fun _ _ _ ↦ inferInstance
 
 end BenabouRoubaud
 
