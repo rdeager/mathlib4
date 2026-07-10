@@ -176,6 +176,7 @@ public import Mathlib.Algebra.Category.ModuleCat.Monoidal.Adjunction
 public import Mathlib.Algebra.Category.ModuleCat.Monoidal.Basic
 public import Mathlib.Algebra.Category.ModuleCat.Monoidal.Closed
 public import Mathlib.Algebra.Category.ModuleCat.Monoidal.Symmetric
+public import Mathlib.Algebra.Category.ModuleCat.PiRing
 public import Mathlib.Algebra.Category.ModuleCat.Presheaf
 public import Mathlib.Algebra.Category.ModuleCat.Presheaf.Abelian
 public import Mathlib.Algebra.Category.ModuleCat.Presheaf.ChangeOfRings
@@ -804,6 +805,7 @@ public import Mathlib.Algebra.Module.Opposite
 public import Mathlib.Algebra.Module.PID
 public import Mathlib.Algebra.Module.PUnit
 public import Mathlib.Algebra.Module.Pi
+public import Mathlib.Algebra.Module.PiRing
 public import Mathlib.Algebra.Module.PointwisePi
 public import Mathlib.Algebra.Module.Presentation.Basic
 public import Mathlib.Algebra.Module.Presentation.Cokernel
