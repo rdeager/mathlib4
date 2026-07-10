@@ -953,6 +953,79 @@ noncomputable def descentDataAsCoalgebraEquivDescentData [F.Chevalley] :
   (descentDataAsCoalgebraEquivDescentData' F sq sq₃).trans
     (DescentData'.descentDataEquivalence _ _ _)
 
+variable (F) in
+/-- The forward comparison maps of the coalgebra-style descent datum obtained
+by pulling back an object `M` of the base are the structural isomorphisms of
+the chosen pullback squares. -/
+lemma DescentDataAsCoalgebra.forwardHomFamily_toDescentDataAsCoalgebra_obj
+    (M : (F.obj (.mk (op S))).obj) (i₁ i₂ : ι) :
+    ((F.toDescentDataAsCoalgebra f).obj M).forwardHomFamily F sq i₁ i₂ =
+      ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq sq i₁ i₂)).hom.toNatTrans.app M := by
+  dsimp only [forwardHomFamily, toDescentDataAsCoalgebra]
+  have h := forwardHom_comp_unit (sq := sq) i₁ i₂
+    (𝟙 ((F.map (f i₁).op.toLoc).l.toFunctor.obj M))
+  rw [Category.id_comp] at h
+  set_option backward.isDefEq.respectTransparency false in
+    simp only [Functor.map_id, Category.id_comp] at h
+  exact h
+
+variable (F) in
+/-- The Bénabou–Roubaud comparison intertwines the canonical functors from
+the base: composing `F.toDescentDataAsCoalgebra f` with the functor of
+`descentDataAsCoalgebraEquivDescentData` identifies with
+`(F.comp Adj.forget₁).toDescentData f`. -/
+noncomputable def toDescentDataAsCoalgebraCompEquivalenceFunctorIso [F.Chevalley] :
+    F.toDescentDataAsCoalgebra f ⋙
+      (descentDataAsCoalgebraEquivDescentData F sq sq₃).functor ≅
+    (F.comp Adj.forget₁).toDescentData f :=
+  NatIso.ofComponents
+    (fun M ↦ DescentData.isoMk (fun i ↦ Iso.refl _)
+      (fun Y q i₁ i₂ f₁ f₂ hf₁ hf₂ ↦ by
+        set_option backward.isDefEq.respectTransparency false in
+          simp only [Iso.refl_hom, Functor.map_id, Category.id_comp, Category.comp_id]
+        obtain ⟨p, hp₁, hp₂⟩ := (sq i₁ i₂).isPullback.exists_lift f₁ f₂ (by cat_disch)
+        have sq' : CommSq (f i₁).op.toLoc (f i₂).op.toLoc f₁.op.toLoc f₂.op.toLoc :=
+          (CommSq.mk (hf₁.trans hf₂.symm)).op.flip.toLoc
+        dsimp only [toDescentData, DescentData.ofObj]
+        set_option backward.isDefEq.respectTransparency false in
+          rw [show ((F.toDescentDataAsCoalgebra f ⋙
+                (descentDataAsCoalgebraEquivDescentData F sq sq₃).functor).obj M).hom
+                  q f₁ f₂ hf₁ hf₂ =
+              DescentData'.pullHom'
+                (((F.toDescentDataAsCoalgebra f).obj M).forwardHomFamily F sq)
+                q f₁ f₂ hf₁ hf₂ from rfl,
+            DescentData'.pullHom'_eq_pullHom _ _ _ _ p,
+            DescentDataAsCoalgebra.forwardHomFamily_toDescentDataAsCoalgebra_obj,
+            pullHom_isoMapOfCommSq_hom_app (F := F.comp Adj.forget₁)
+              (pbCommSq sq i₁ i₂) M p f₁ f₂ sq',
+            (F.comp Adj.forget₁).isoMapOfCommSq_eq sq' q.op.toLoc (by simp [← hf₁])]
+        set_option backward.isDefEq.respectTransparency false in
+          simp only [Iso.trans_hom, Iso.symm_hom, Cat.Hom₂.comp_app]))
+    (fun {M N} φ ↦ by
+      ext i
+      set_option backward.isDefEq.respectTransparency false in
+        simp [descentDataAsCoalgebraEquivDescentData, Equivalence.trans,
+          descentDataAsCoalgebraEquivDescentData', Equivalence.mk,
+          DescentData'.descentDataEquivalence, DescentData'.toDescentDataFunctor,
+          DescentDataAsCoalgebra.toDescentData'Functor, toDescentDataAsCoalgebra,
+          toDescentData]
+      rfl)
+
+variable (F) in
+include sq sq₃ in
+/-- The comparison functor to descent data is an equivalence if and only if
+the comparison functor to coalgebra-style descent data is. -/
+lemma isEquivalence_toDescentData_iff_isEquivalence_toDescentDataAsCoalgebra
+    [F.Chevalley] :
+    ((F.comp Adj.forget₁).toDescentData f).IsEquivalence ↔
+      (F.toDescentDataAsCoalgebra f).IsEquivalence := by
+  set_option backward.isDefEq.respectTransparency false in
+    rw [← Functor.isEquivalence_iff_of_iso
+      (toDescentDataAsCoalgebraCompEquivalenceFunctorIso F sq sq₃)]
+  exact ⟨fun _ ↦ Functor.isEquivalence_of_comp_right _
+      ((descentDataAsCoalgebraEquivDescentData F sq sq₃).functor),
+    fun _ ↦ inferInstance⟩
+
 end BenabouRoubaud
 
 end Pseudofunctor
