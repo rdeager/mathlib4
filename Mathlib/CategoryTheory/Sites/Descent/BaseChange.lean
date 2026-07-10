@@ -139,6 +139,29 @@ lemma isoMapOfCommSq_paste {X Y₁ Y₂ Z₁ Z₂ Z₃ : B}
       (by simp only [Category.assoc, ← sq₂.w]),
     Iso.hom_inv_id_assoc, Iso.hom_inv_id_assoc]
 
+/-- Component version of `isoMapOfCommSq_paste` for pseudofunctors to `Cat`,
+stated by hand without the (definitionally trivial) associator components: the
+`@[to_app]`-generated `isoMapOfCommSq_paste_app` interleaves `eqToHom`s between
+the four factors, which this version removes. -/
+@[reassoc]
+lemma isoMapOfCommSq_paste_app' (G : B ⥤ᵖ Cat.{v', u'})
+    {X Y₁ Y₂ Z₁ Z₂ Z₃ : B}
+    {t₁ : X ⟶ Y₁} {t₂ : Y₁ ⟶ Y₂} {l₁ : X ⟶ Z₁} {m : Y₁ ⟶ Z₂} {r₂ : Y₂ ⟶ Z₃}
+    {b₁ : Z₁ ⟶ Z₂} {b₂ : Z₂ ⟶ Z₃}
+    (sq₁ : CommSq t₁ l₁ m b₁) (sq₂ : CommSq t₂ m r₂ b₂)
+    (t : X ⟶ Y₂) (b : Z₁ ⟶ Z₃) (htc : t₁ ≫ t₂ = t) (hbc : b₁ ≫ b₂ = b)
+    (sq : CommSq t l₁ r₂ b) (N : (G.obj X)) :
+    (G.isoMapOfCommSq sq).hom.toNatTrans.app N =
+      (G.map r₂).toFunctor.map ((G.mapComp' t₁ t₂ t htc).hom.toNatTrans.app N) ≫
+      (G.isoMapOfCommSq sq₂).hom.toNatTrans.app ((G.map t₁).toFunctor.obj N) ≫
+      (G.map b₂).toFunctor.map ((G.isoMapOfCommSq sq₁).hom.toNatTrans.app N) ≫
+      (G.mapComp' b₁ b₂ b hbc).inv.toNatTrans.app ((G.map l₁).toFunctor.obj N) := by
+  have h := G.isoMapOfCommSq_paste_app sq₁ sq₂ t b htc hbc sq N
+  -- `respectTransparency false`: the `eqToHom`s left by `to_app` have rfl-defeq
+  -- endpoints whose spellings differ at the `instances` transparency.
+  set_option backward.isDefEq.respectTransparency false in
+    simpa using h
+
 end StrictBicategory
 
 variable {C : Type u} [Category.{v} C]
@@ -462,7 +485,97 @@ lemma baseChangeApp'_paste (hb : ChosenPullback v w) (ht : ChosenPullback u hb.p
         ((F.map w.op.toLoc).r.toFunctor.obj M) ≫
       ((F.comp Adj.forget₁).map q.op.toLoc).toFunctor.map
         ((F.map w.op.toLoc).adj.counit.toNatTrans.app M) := by
-    sorry
+    -- Counit naturality peels the final conjugation off the counit.
+    have hcn : (F.map ht.p₁.op.toLoc).l.toFunctor.map
+        ((F.map ht.p₁.op.toLoc).r.toFunctor.map
+          (((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+              (by subst hq; rfl)).inv.toNatTrans.app M)) ≫
+        (F.map ht.p₁.op.toLoc).adj.counit.toNatTrans.app
+          ((F.map q.op.toLoc).l.toFunctor.obj M) =
+        (F.map ht.p₁.op.toLoc).adj.counit.toNatTrans.app
+          ((F.map ht.p₂.op.toLoc).l.toFunctor.obj
+            ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+            (by subst hq; rfl)).inv.toNatTrans.app M :=
+      Adj.counit_naturality _ _
+    -- Naturality of the top structural isomorphism at the bottom base change.
+    have hnt : (F.map ht.p₁.op.toLoc).l.toFunctor.map
+        ((F.map u.op.toLoc).l.toFunctor.map (baseChangeApp' F hb M)) ≫
+        ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' ht)).hom.toNatTrans.app
+          ((F.map hb.p₁.op.toLoc).r.toFunctor.obj
+            ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M)) =
+        ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' ht)).hom.toNatTrans.app
+          ((F.map v.op.toLoc).l.toFunctor.obj
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+          ((F.map hb.p₁.op.toLoc).l.toFunctor.map (baseChangeApp' F hb M)) :=
+      ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' ht)).hom.toNatTrans.naturality
+        (baseChangeApp' F hb M)
+    -- The bottom `map_baseChangeApp'_counit`, functored under `ht.p₂^*`.
+    have hcb : ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+        ((F.map hb.p₁.op.toLoc).l.toFunctor.map (baseChangeApp' F hb M)) ≫
+        ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+          ((F.map hb.p₁.op.toLoc).adj.counit.toNatTrans.app
+            ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M)) =
+        ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' hb)).hom.toNatTrans.app
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).map hb.p₂.op.toLoc).toFunctor.map
+            ((F.map w.op.toLoc).adj.counit.toNatTrans.app M)) := by
+      rw [← Functor.map_comp, ← Functor.map_comp]
+      exact Functor.congr_map _ (map_baseChangeApp'_counit F hb M)
+    -- Naturality of the bottom compositor at the `w`-counit.
+    have hnq : ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+        (((F.comp Adj.forget₁).map hb.p₂.op.toLoc).toFunctor.map
+          ((F.map w.op.toLoc).adj.counit.toNatTrans.app M)) ≫
+        ((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+            (by subst hq; rfl)).inv.toNatTrans.app M =
+        ((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+            (by subst hq; rfl)).inv.toNatTrans.app
+          ((F.map w.op.toLoc).l.toFunctor.obj
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).map q.op.toLoc).toFunctor.map
+          ((F.map w.op.toLoc).adj.counit.toNatTrans.app M) :=
+      ((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+        (by subst hq; rfl)).inv.toNatTrans.naturality
+        ((F.map w.op.toLoc).adj.counit.toNatTrans.app M)
+    -- The four structural factors paste to the structural isomorphism of the
+    -- rectangle (`isoMapOfCommSq_paste_app'`), stated with the spellings the
+    -- rewrites above leave in the goal.
+    have hfold : ((F.comp Adj.forget₁).isoMapOfCommSq (t := uv.op.toLoc)
+        (l := w.op.toLoc) (r := ht.p₁.op.toLoc) (b := q.op.toLoc)
+        (pbCommSq' (hb.paste ht uv q huv hq))).hom.toNatTrans.app
+          ((F.map w.op.toLoc).r.toFunctor.obj M) =
+        (F.map ht.p₁.op.toLoc).l.toFunctor.map
+          (((F.comp Adj.forget₁).mapComp' v.op.toLoc u.op.toLoc uv.op.toLoc
+              (by subst huv; rfl)).hom.toNatTrans.app
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' ht)).hom.toNatTrans.app
+          ((F.map v.op.toLoc).l.toFunctor.obj
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).map ht.p₂.op.toLoc).toFunctor.map
+          (((F.comp Adj.forget₁).isoMapOfCommSq (pbCommSq' hb)).hom.toNatTrans.app
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) ≫
+        ((F.comp Adj.forget₁).mapComp' hb.p₂.op.toLoc ht.p₂.op.toLoc q.op.toLoc
+            (by subst hq; rfl)).inv.toNatTrans.app
+          ((F.map w.op.toLoc).l.toFunctor.obj
+            ((F.map w.op.toLoc).r.toFunctor.obj M)) :=
+      (F.comp Adj.forget₁).isoMapOfCommSq_paste_app' (pbCommSq' hb) (pbCommSq' ht)
+        uv.op.toLoc q.op.toLoc (by subst huv; rfl) (by subst hq; rfl)
+        (pbCommSq' (hb.paste ht uv q huv hq)) ((F.map w.op.toLoc).r.toFunctor.obj M)
+    -- Hatch (see Implementation notes): splitting the composite exposes the
+    -- mixed spellings.
+    set_option backward.isDefEq.respectTransparency false in
+      rw [Functor.map_comp, Functor.map_comp, Functor.map_comp, Category.assoc,
+        Category.assoc, Category.assoc, hcn,
+        map_baseChangeApp'_counit_assoc F ht ((F.map hb.p₂.op.toLoc).l.toFunctor.obj M)]
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc]
+    set_option backward.isDefEq.respectTransparency false in
+      rw [reassoc_of% hnt, reassoc_of% hcb, hnq, hfold]
+    set_option backward.isDefEq.respectTransparency false in
+      simp only [Category.assoc]
   -- Transpose in term mode: both sides have the same adjunct.
   exact (((Adjunction.ofCat (F.map ht.p₁.op.toLoc).adj).homEquiv _ _).apply_symm_apply
       _).symm.trans
